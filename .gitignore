@@ -3,6 +3,7 @@
 /DerivedDataCache/
 /Intermediate/
 /Saved/
+/Build/
 Plugins/**/Intermediate/
 
 # File locali di IDE e compilazione

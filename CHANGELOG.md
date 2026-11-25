@@ -1691,3 +1691,99 @@ Si conserva l'arco validato (atterraggio libero e traiettoria verificati prima d
 - **PIE, atterraggio senza scatto:** il bacino segue l'attore lungo l'arco. Dopo l'atterraggio resta fermo sopra il punto d'arrivo per tutto il resto del campionamento (Ezio −427 contro l'attore −430; Nephilim 540 contro 550), senza salti di posizione.
 - **Immagini ispezionate:** Ezio in volo piegato verso la direzione del salto, a 223 cm di quota; entrambi a terra nel punto d'arrivo dopo il salto. Nessun errore Blueprint runtime nel log.
 - **Limite:** il campionamento a passi di 0,05 s dello script è più lento del gioco, quindi pochi campioni cadono durante l'arco. La continuità all'atterraggio è verificata dai campioni successivi e dalle immagini, non fotogramma per fotogramma.
+
+## 054 — 2026-11-26 — Guardie contro gli alleati a terra e Salto delle guardie
+
+Autore: Claude Code
+Tipo: Funzionalità
+Stato: Attuale; l'esclusione della Spinta per l'IA è sostituita da 055
+
+### Richiesta e scelte
+
+L'utente ha accettato la proposta di proseguire con il consolidamento e con un'IA delle guardie più completa. Scelte:
+
+- **Consolidamento:** il lavoro fino alla voce 053 era già nel commit `63a6128`. Restavano fuori da git solo la cartella `Build/` della build pacchettizzata (voce 045), ora esclusa da `.gitignore`, e il cambio di `EngineAssociation` in `RalyaLands.uproject` fatto dall'editor, lasciato com'è. Nessun commit eseguito.
+- **Alleati a terra:** come in 5e e in Baldur's Gate 3, le guardie possono colpire un alleato a terra. Ogni colpo aggiunge 1 fallimento contro la morte, 2 se critico. L'attacco ha vantaggio e in mischia ogni colpo è critico. A distanza, vantaggio e svantaggio del prono si annullano. Un colpo con danno ≥ HP massimi uccide. Un alleato stabile torna instabile. Sostituisce il limite "nessuno attacca le unità a terra" della voce 046.
+- **Scelta del bersaglio:** l'alleato a terra entra nel punteggio HP / probabilità con un valore fisso, `AIDownedScore` (60, regolabile anche sull'istanza nella mappa). Così compete con i bersagli in piedi invece di essere sempre il preferito. Le priorità di sicurezza della voce 039 restano invariate.
+- **Salto delle guardie:** quando tutti gli approcci provocano un attacco di opportunità, la guardia prova un salto (azione bonus) prima di ripiegare sul tiro con la balestra, sul Disimpegno o sulla fine del turno. Il salto la porta fuori dalla portata degli altri nemici e più vicina al bersaglio, conservando l'azione per gli attacchi in mischia. Il salto viene preferito alla balestra solo se dopo l'atterraggio il bersaglio è raggiungibile a piedi: due attacchi a +5 valgono più di un tiro a +3.
+- **Spinta non adottata dall'IA, per una scelta motivata:** con le schede attuali la guardia (Atletica +5) vince la prova contro Ezio e Nephilim (+7) circa il 38% delle volte. Sostituire un attacco con un tentativo di prono rende meno di un attacco normale anche contando gli attacchi successivi dell'altra guardia. Un'IA che spinge giocherebbe peggio; la scelta va rivista se cambiano le schede o se l'arena avrà bordi o pericoli.
+
+### Modifiche
+
+- `BP_CombatController`:
+  - `ResolveAttack`: nuovo ramo per il bersaglio già a terra (fallimenti, stabilità, danno massiccio, morte, testi flottanti e riquadro del tiro), senza togliere HP né riprodurre la reazione al colpo.
+  - `RollAttack`: critico automatico in mischia contro un alleato a terra. `CondAdv` e `CondDis`: vantaggio contro un alleato a terra, a distanza annullato dallo svantaggio.
+  - `TryAttack` e `TryRangedAttack`: accettano un bersaglio a 0 HP se a terra (`TryShove` invariata).
+  - `PlanAITurn` e `PlanAIRanged`: alleati a terra fra i bersagli con `AIDownedScore`; non contano come nemici adiacenti; `AITargetDowned` registra la scelta voluta.
+  - `UpdateAI`: attende la fine del salto (`ShiftActive`), ripianifica una volta (`AIReplan`); ripianifica sul bersaglio a 0 HP solo se non era stato scelto di proposito a terra.
+  - Nuova funzione `PlanAIJump`: 48 punti candidati, sicurezza dalla portata altrui con 20 cm di margine, avvicinamento di almeno 1 m, raggiungibilità a piedi dopo il salto, validazione con `EvalJump`.
+  - `PlanAITurn`: con `BestRisk` valuta il salto (locali `LeapFound`, `LeapPoint`) prima del tiro e lo esegue prima del Disimpegno.
+  - `TryJump`: eseguibile dall'IA solo con `AIJumpAllowed`; `CanJump` resta riservato al giocatore.
+  - `StartTurn`: azzera `AIJumped`, `AIReplan`, `AIJumpAllowed`.
+  - Nuove variabili: `AIDownedScore` (float 60, modificabile sull'istanza), `AITargetDowned`, `AIJumped`, `AIReplan`, `AIJumpAllowed`.
+- `.gitignore`: aggiunta `/Build/`.
+- `CombatPrototype.md` (tabella delle regole, sezioni A terra, Spinta e Salto, Tiri salvezza, IA delle guardie, verifiche) e `CONSTITUTION.md` (alleati a terra, salto prima del Disimpegno) aggiornati.
+
+### Verifiche
+
+- `BP_CombatController` compilato con avvisi come errori dopo ogni passaggio e salvato. Rami modificati riletti con un confronto completo del grafo prima e dopo, incluse la chiusura di `ResolveAttack` e la catena di `UpdateAI`.
+- **Persistenza:** durante il lavoro l'editor si è chiuso per esaurimento della memoria virtuale (file di paging di Windows esaurito, 46,8 GiB di memoria virtuale in uso), mentre leggeva l'intero Blueprint con il DSL. Rapporto in `Saved/Crashes/UECC-Windows-4E542C714479DF90EFCADB94622AB28C_0000`. Dopo il riavvio la parte salvata (alleati a terra e prima versione del salto) è stata ricaricata dal disco: compilata, `AIDownedScore` = 60. L'ultima modifica, persa nel crash, è stata riapplicata leggendo solo le funzioni interessate, poi compilata e salvata.
+- **PIE, guardia contro alleato a terra (mischia):**
+  - Ezio portato a terra con `ResolveAttack`, Nephilim spostato oltre la portata delle guardie, `ForcedD20` 12.
+  - Guardia 1 si avvicina e attacca Ezio a terra: `d20 con vantaggio (12, 12) 12 + 5 = 17 contro CA 16 - CRITICO!`, fallimenti 2, poi 4 (mostrati come `3/3`), `Ezio: colpito mentre era a terra, e morto.`
+  - Il turno successivo salta Ezio, morto, e passa a Nephilim. Lo scontro continua perché Nephilim è in piedi.
+- **PIE, scelta prudente:** con Nephilim vicino a Ezio a terra, la guardia sceglie Nephilim: l'approccio a Ezio provocherebbe un attacco di opportunità.
+- **PIE, tiro a distanza contro Ezio a terra** (chiamate dirette durante il turno di Nephilim):
+  - `CondAdv` e `CondDis` entrambi veri, tiro `vantaggio e svantaggio si annullano`.
+  - Con 14 mancato per la copertura +2. Con 18 colpito, 4 danni, 1 fallimento, nessun critico; HP restano 0.
+- **PIE, salto delle guardie:**
+  - Disposizione: Guardia 1 rivolta altrove; Ezio nascosto (Furtività 30 contro 12), con lo stocco e reazione disponibile, fra la guardia e Nephilim.
+  - Prima prova, prima della correzione dell'ordine: la guardia tirava con la balestra invece di saltare. Difetto corretto.
+  - Seconda prova: la guardia salta 4,66 m come azione bonus `Salto` (movimento 9 → 4,34 m), senza attacchi di opportunità. Durante il salto si gira e scopre Ezio, come previsto dalle regole del nascondersi. Ripianifica, si sposta di 0,45 m e attacca due volte Ezio, ormai visibile (seconda metà del danno assorbita dalla Schivata prodigiosa).
+- **Log:** nessun `Blueprint Runtime Error`, `Accessed None` o accesso fuori dai limiti. Presenti solo gli errori `LogAutomationTest` all'avvio dell'editor, precedenti all'intervento, e gli avvisi delle mie modifiche DSL rifiutate.
+- PIE fermato al termine; nessun pacchetto non salvato.
+- **Non verificati:**
+  - In PIE: ritorno instabile di un alleato stabile colpito e morte per danno massiccio (logica riletta, non provata: gli array di stato non sono modificabili dall'esterno in PIE).
+  - Immagini del salto delle guardie e dei colpi su un alleato a terra: le guardie non hanno una clip di salto, verifica fatta solo sulle coordinate.
+  - Suite di regressione completa della voce 041: non rieseguita. Sono state osservate solo le parti toccate e i turni normali delle guardie (Scatto, attacchi, tiro con la balestra) durante le prove.
+  - Build pacchettizzata.
+
+## 055 — 2026-11-26 — Spinta a terra delle guardie decisa dalle probabilità
+
+Autore: Claude Code
+Tipo: Funzionalità
+Stato: Attuale
+
+### Richiesta e scelte
+
+Nella voce 054 la Spinta era stata esclusa dall'IA perché, con le schede attuali, rende meno di un attacco. L'utente ha chiesto di implementarla comunque, lasciando che l'IA tenga conto delle percentuali: il giocatore le vede e le valuta, quindi è naturale che il nemico possa spingere, ma che rinunci contro un avversario robusto o sfuggente. Sostituisce l'esclusione della voce 054.
+
+- Il confronto è tra valori attesi, calcolati con le stesse probabilità dell'anteprima, e non usa una soglia fissa. Il guadagno del prono è il vantaggio sugli attacchi in mischia successivi prima che il bersaglio si rialzi: quelli rimasti alla guardia e quelli dell'altra guardia, se agisce prima del bersaglio e può raggiungerlo. Così la guardia spinge soprattutto in squadra, come farebbe un giocatore.
+- `AIShoveBias` (1 = neutrale) permette di regolare la propensione senza toccare la formula.
+- Solo la Spinta a terra: quella che allontana di 1,5 m non porta vantaggi misurabili all'IA nell'arena attuale, senza bordi né pericoli.
+
+### Modifiche
+
+- `BP_CombatController`:
+  - nuova funzione `AIShoveValue(Target)` → `Shove`, `Odds` (valori attesi descritti nella guida);
+  - nuova funzione `AIMeleeStrike(Target)`: se conviene, registra la decisione nel registro, imposta `ShoveProne` e chiama `TryShove`; altrimenti `TryAttack`;
+  - `PlanAITurn` (guardia già adiacente) e `UpdateAI` (dopo l'avvicinamento) chiamano `AIMeleeStrike` al posto di `TryAttack`;
+  - nuova variabile `AIShoveBias` (float 1, modificabile sull'istanza).
+- `CombatPrototype.md` (sezione Spinta e Salto, regole dello scontro, limiti, verifiche) e `CONSTITUTION.md` (IA delle guardie) aggiornati. Voce 054 marcata come parzialmente sostituita.
+
+### Verifiche
+
+- Blueprint compilato con avvisi come errori e salvato. `AIShoveValue`, `AIMeleeStrike` e la coda di `UpdateAI` riletti dall'editor. Valori predefiniti sul CDO dopo il salvataggio: `AIShoveBias` 1, `AIDownedScore` 60. I valori cambiati in PIE non sono stati salvati nella mappa.
+- **PIE, primo giro** (ordine Ezio, Guardia 2, Nephilim, Guardia 1; Guardia 2 già adiacente a Nephilim):
+  - `AIShoveBias` 1: due attacchi normali, nessuna spinta.
+  - `AIShoveBias` 6: Guardia 1, che si avvicina a Ezio, spinge (`riesce al 38%`). La prova fallisce 7 contro 10 e la guardia fa l'attacco rimasto.
+  - Guardia 2, già adiacente a inizio turno, attaccava due volte senza valutare la spinta: il primo attacco partiva da `PlanAITurn`. Difetto corretto con `AIMeleeStrike`.
+- **PIE, dopo la correzione** (ordine Ezio, Guardia 1, Guardia 2, Nephilim; entrambe le guardie adiacenti a Nephilim):
+  - `AIShoveBias` 1: quattro attacchi normali.
+  - `AIShoveBias` 2: Guardia 1 spinge a terra Nephilim (23 contro 12, `cade prono`) e fa il secondo attacco con vantaggio. Guardia 2 attacca due volte con vantaggio e non spinge, perché nessuno agisce dopo di lei prima di Nephilim (le servirebbe 4,35). Nephilim si rialza a inizio turno con metà movimento.
+  - È il comportamento previsto dal calcolo: soglia 1,45 con l'altra guardia dopo di sé, 4,35 da sola, contro bersagli con +7.
+- **Log:** nessun `Blueprint Runtime Error`, `Accessed None` o accesso fuori dai limiti; solo gli avvisi delle modifiche DSL rifiutate. PIE fermato, nessun pacchetto non salvato.
+- **Non verificati:**
+  - Spinta contro un bersaglio con bonus bassi, con `AIShoveBias` 1: nessuna scheda attuale lo permette; il caso è coperto solo dal calcolo.
+  - Immagine della guardia che spinge e del bersaglio prono: non ispezionata a video.
+  - Build pacchettizzata.
