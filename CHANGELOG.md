@@ -2095,3 +2095,145 @@ Scelte per il prototipo:
   - Tentativo di un attacco di opportunità da parte di una guardia affascinata: il blocco è in `CanOpportunityReact`, ma non è stato provocato in prova.
   - Fine di Potenza del gigante dopo 10 round, che ora riduce gradualmente il modello.
   - Gli altri punti non verificati della voce 058 restano tali.
+
+## 060 — 2026-11-26 — Sistema degli incantesimi e primi incantesimi per ciascuna forma
+
+Autore: Claude Code
+Tipo: Funzionalità
+Stato: Attuale
+
+### Richiesta e scelte
+
+L'utente ha approvato il piano degli incantesimi e le liste al livello 5 proposte nella risposta precedente, e ha chiesto di iniziare. Questa voce copre le prime due fasi del piano:
+
+- il sistema comune, guidato dai dati, in stile Baldur's Gate 3;
+- un incantesimo per ciascuna forma ricorrente, per collaudarlo: Dardo di fuoco e Deflagrazione occulta (tiro per colpire, anche a più raggi), Dardo incantato (dardi automatici), Palla di fuoco (area con TS e metà danno), Cura ferite (cura e rialzo), Benedizione (alleati, concentrazione), Maleficio (maledizione al colpo, azione bonus, concentrazione), Punizione divina (al colpo), Scudo (reazione).
+
+Le liste complete e l'incantatore nemico restano per le prossime voci.
+
+Scelte:
+- **Dati:** una tabella `DT_Spells` con poche forme generiche anziché un Blueprint per incantesimo. Gli incantesimi successivi di una forma esistente richiedono solo una riga.
+- **Scudo:** è automatico come la Schivata prodigiosa e le rune. Si attiva solo quando trasforma un colpo in mancato, con lo slot più basso.
+- **Punizione divina:** si prepara prima del colpo, come in Baldur's Gate 3, e si spende solo se il colpo va a segno.
+- **Selezione:** tasti 1–0 e pulsanti; la seconda pressione cambia lo slot. Il tasto destro annulla e Invio conferma con meno bersagli.
+- **Danni contemporanei:** con aree e dardi più colpi arrivano nello stesso istante, ma il ritardo latente di `ResolveAttack` accetta una sola chiamata alla volta. Il danno è quindi passato in una funzione comune, `ApplyHit`.
+
+### Modifiche
+
+- **Nuovi asset:**
+  - `Data/S_Spell` e `Data/DT_Spells`, con 9 righe;
+  - `Materials/M_SpellFX`.
+- **Schede:** `S_CombatSheet` ha i nuovi campi `SpellMod`, `SpellDC`, `SpellAttack`, `Slots1`–`Slots3` e `Spells`. Valori in `DT_CombatSheets`:
+
+  | Unità | Incantesimi | Modificatore | CD | Attacco | Slot |
+  | --- | --- | --- | --- | --- | --- |
+  | Zestial | Benedizione, Cura ferite, Punizione divina | +3 | 14 | +6 | 4 di 1°, 2 di 2° |
+  | Dreyfus | Dardo di fuoco, Dardo incantato, Scudo, Palla di fuoco | +4 | 15 | +7 | 4 di 1°, 3 di 2°, 2 di 3° |
+  | Occhio Torvo | Deflagrazione occulta, Maleficio | +4 | 15 | +7 | 2 di 3° |
+
+  Le altre schede hanno valori zero.
+- **`BP_CombatController`:**
+  - 50 variabili nella categoria `Spells`.
+  - Funzioni nuove:
+    - dati e slot: `LoadSpells`, `UnitSpellCount`, `UnitSpell`, `HasSpellKey`, `SlotFor`, `NextSlot`, `SpendSlot`, `SpellAmount`, `RollDice`;
+    - probabilità: `BlessDie`, `HitPct`, `SaveFailPct`;
+    - scelta e anteprima: `CastBlock`, `SelectSpell`, `CancelSpell`, `UnitAt`, `TargetCheck`, `SpellHitInfo`, `SpellDiceText`, `SpellPreview`;
+    - lancio e risoluzione: `SpellClick`, `ConfirmSpell`, `CastSpell`, `RollSpellAttack`, `ShieldReact`, `SpellOnHit`, `HealUnit`, `EndConcentration`, `ConcentrationCheck`, `SpawnFx`, `ApplyHit`.
+  - Eventi nuovi: `SpellRelease` e i tasti One…Zero, RightMouseButton ed Enter. `ResolveAttack` ora attende 0,22 s e chiama `ApplyHit`, che ne contiene il corpo precedente più il controllo di concentrazione.
+  - Funzioni modificate:
+    - `LoadSheets`: nuovi campi e chiamata a `LoadSpells`;
+    - `RollAttack`: Scudo, +5 CA e Benedizione;
+    - `AttackOdds`: `HitPct` con Benedizione e Scudo;
+    - `SavingThrow`: Benedizione;
+    - `TryAttack`, `TryRangedAttack` e `OpportunityAttack`: `SpellOnHit`;
+    - `StartTurn`: azzeramenti, fine di Scudo e scadenza della concentrazione;
+    - `UpdatePreview` e `ClickCommand`: ramo per l'incantesimo selezionato, prima di quello del Salto;
+    - `UnitTag`: `BENEDETTO`, `MALEDETTO`, `SCUDO` e `CONC`.
+- **`BP_CombatHUD`:**
+  - nuova variabile `SpellBarTop`;
+  - nuove funzioni `DrawSpellBar` e `DrawSpellArea`;
+  - `IsPointOverUI` include la barra;
+  - `ReceiveDrawHUD` disegna barra e cerchio;
+  - `ReceiveHitBoxClick` passa i pulsanti `SpellN` a `SelectSpell`.
+- **`BP_CombatUnit`:** variabili `CastAnim` e `FocusItem` ed evento `PlayCastFeedback`. Nei figli:
+  - `BP_CombatUnit_Zestial`: `A_Zestial_Charged_Spell_Cast`;
+  - `BP_CombatUnit_Dreyfus`: `A_Dreyfus_Charged_Spell_Cast` e `DA_Wand`;
+  - `BP_CombatUnit_OcchioTorvo`: `A_OcchioTorvo_Charged_Spell_Cast_1`.
+- **`BP_CombatBolt`:** variabili `SpellColor`, `BurstRadius` e `SpellMID`, e funzione `SetSpellLook`. `ReceiveTick` ha un ramo per l'esplosione; il ramo del dardo è invariato.
+- **Documenti:** in `CombatPrototype.md` nuova sezione **Incantesimi**, comandi, schede, regole e asset. In `CONSTITUTION.md` una nuova regola sugli incantesimi.
+
+### Verifiche
+
+- **Compilazione e salvataggio:**
+  - `BP_CombatController`, `BP_CombatHUD`, `BP_CombatUnit` con i tre figli e `BP_CombatBolt` compilati con avvisi come errori;
+  - asset salvati singolarmente, nessun pacchetto sporco;
+  - due modifiche hanno preso la via della ricostruzione completa del grafo, l'EventGraph del controller e quello di `BP_CombatUnit`. L'EventGraph del controller è stato riletto e confrontato con la copia precedente: dei 22 eventi solo `ResolveAttack` è cambiato, come voluto, e se ne sono aggiunti 13. `BP_CombatUnit` conserva i 7 eventi precedenti, più `PlayCastFeedback`.
+- **Prove in PIE.** Le prove usano chiamate dirette alle funzioni di selezione e clic, non il mouse reale. Le guardie sono state spostate oltre il muro centrale, perché dalle posizioni iniziali erano in copertura totale anche per la balestra di Ezio.
+
+  | Incantesimo | Esito osservato |
+  | --- | --- |
+  | Dardo di fuoco | 24 contro CA 17, 16 danni; nessuno slot speso. Un'anteprima su un alleato rifiuta con "scegli un nemico". |
+  | Scudo | Durante il turno delle guardie è scattato da solo: Dreyfus ha CA 15, un colpo da 16 si confronta con CA 20 e manca. Slot di 1° speso, `ShieldUp` azzerato all'inizio del turno di Dreyfus. |
+  | Benedizione | Tre bersagli scelti in sequenza, concentrazione fino al round 11, slot speso. Poi due bersagli con Invio. |
+  | Attacco benedetto | Anteprima 67%, il valore esatto con il d4. Nel registro compare "benedizione +2". |
+  | Concentrazione | Danno a Zestial e TS di Costituzione registrato. Quando Occhio Torvo è andato a 0 HP, il Maleficio è terminato. |
+  | Maleficio | Azione bonus, slot del patto speso a livello 3. `SpellOnHit` dà +1d6 solo ai colpi di Occhio Torvo, con 2d6 sul critico. |
+  | Deflagrazione occulta | Due raggi con tiri separati, con svantaggio per il nemico adiacente. |
+  | Palla di fuoco | 8d6 = 31: un TS per guardia, metà danno a chi riesce, slot di 3° speso. L'anteprima su un gruppo di alleati elenca tutti con `(ALLEATO!)`. Con gli slot di 3° finiti, il lancio è rifiutato con "nessuno slot disponibile". |
+  | Ciclo dello slot | Funziona sulla Punizione: 1 → 2 → annullata. |
+  | Punizione divina | 2d8 = 13 radianti aggiunti al colpo, slot speso, `SmiteMode` spento. |
+  | Dardo incantato | Due bersagli più Invio: tre dardi, il terzo sull'ultimo bersaglio, ciascuno con il suo 1d4+1. |
+  | Cura ferite | A 6,4 m l'anteprima dice "fuori gittata"; a contatto rialza Occhio Torvo da 0 a 11 HP. |
+
+- **Immagini PIE ispezionate:**
+  - barra degli incantesimi con pulsanti, slot e stato disabilitato;
+  - pulsante selezionato dorato con lo slot;
+  - cerchio di 6 m dell'anteprima di Palla di fuoco;
+  - esplosione arancione sulle guardie, con Dreyfus nella posa di lancio;
+  - dardo di Dardo incantato e proiettile di Dardo di fuoco in volo.
+
+  Durante il lancio la mesh in mano a Dreyfus è `SM_Wand`, visibile, e alla fine è nascosta. L'Animation Blueprint torna attivo dopo la clip. Il primo bagliore dei proiettili era quasi bianco: `SetSpellLook` ora imposta `Glow` a 1,6 per i proiettili, e la ripresa successiva mostra la sfera arancione.
+- **Log:**
+  - le partite con gli incantesimi non hanno prodotto `Blueprint Runtime Error`, `Accessed None` né accessi fuori indice;
+  - gli unici avvisi fuori indice (`Sp*[-1]`) vengono da una mia chiamata di prova a `SpellPreview` senza incantesimo selezionato, che nel gioco non avviene;
+  - nel log restano avvisi `HP[-1]` delle 05:00–05:28, prodotti da partite precedenti a questa voce durante i turni delle guardie. Non sono stati indagati.
+- **PIE è fermo.**
+- **Non verificati:**
+  - il clic reale con il mouse sui pulsanti della barra e sulle unità; i percorsi sono gli stessi delle funzioni chiamate, ma il passaggio per `ReceiveHitBoxClick` e `ClickCommand` non è stato esercitato;
+  - Scudo contro un attacco di opportunità;
+  - il TS di concentrazione fallito, che rimuove gli effetti (osservata solo la fine a 0 HP);
+  - la scadenza di Benedizione dopo 10 round;
+  - il critico di un incantesimo con tiro per colpire;
+  - i tasti 1–0, Invio e il tasto destro da tastiera reale.
+
+## 061 — 2026-11-26 — Linea di vista per il centro e l'area di Palla di fuoco
+
+Autore: Claude Code
+Tipo: Correzione
+Stato: Attuale
+
+### Richiesta e scelte
+
+La voce 060 indicava come limite che il centro di Palla di fuoco non controllava la linea di vista; l'utente ha chiesto di sistemarlo. Regola applicata, come in 5e:
+- il punto d'origine deve essere visibile da chi lancia;
+- l'esplosione non colpisce chi ha copertura totale rispetto al punto d'origine. Un muro fra il centro e una creatura la protegge anche se è entro il raggio.
+
+### Modifiche
+
+- `BP_CombatController`: nuove funzioni `PointClear` (traccia Visibility ignorando le unità) e `InBlast` (vivo o a terra, entro il raggio, esclusione di chi lancia per le aree centrate su di sé, linea libera dal centro +80 cm al centro o alla testa della creatura).
+- `SpellPreview` e `SpellClick` rifiutano un centro non visibile ("nessuna linea di vista sul punto"). `SpellPreview` e `CastSpell` usano `InBlast` al posto del vecchio filtro solo sulla distanza.
+- `CombatPrototype.md`: sezione Incantesimi aggiornata; il limite della voce 060 è sostituito.
+
+### Verifiche
+
+- `BP_CombatController` compilato con avvisi come errori e salvato. Dopo la scrittura `SpellPreview`, `SpellClick` e `CastSpell` sono stati riletti: contengono le nuove chiamate.
+- **Prove in PIE**, turno di Dreyfus dalle posizioni iniziali; il muro centrale è fra x −50 e 0, verificato con `PointClear`:
+  - **Centro sulla Guardia 2, oltre il muro:** l'anteprima e il clic rispondono "nessuna linea di vista sul punto". Slot e azione non vengono spesi e il cerchio non compare.
+  - **Centro a (−150, 0), davanti al muro:** `InBlast` è vero per i cinque alleati e falso per le tre guardie, che sono dentro i 6 m (5 m) ma dietro il muro. Il lancio ha colpito solo gli alleati, con TS e metà danno; le guardie sono rimaste a 58 HP.
+  - **Guardia spostata in campo aperto a (−150, −450):** `InBlast` vero.
+  - **Immagine PIE ispezionata:** il cerchio comprende visivamente una guardia riparata, che non è nell'elenco dell'anteprima.
+- PIE è fermo.
+- **Non verificati:**
+  - creature riparate solo in parte, per esempio dietro un blocco basso: basta che il centro o la testa siano liberi;
+  - il clic reale con il mouse.
+

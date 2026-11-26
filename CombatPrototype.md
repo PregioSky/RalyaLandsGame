@@ -19,6 +19,7 @@ Aprire `/Game/CombatPrototype/Lvl_CombatPrototype` e premere **Play**. La mappa 
 - **M** (o pulsante `RUNA FUOCO`, solo Nephilim): prepara la Runa del fuoco per il prossimo colpo in mischia; lo stesso tasto annulla (voce 058). Il pulsante indica anche gli usi rimasti della Runa della pietra, che è automatica (voce 059).
 - **G** (o pulsante `SPINTA`): modalità Spinta; il clic su un nemico lo raggiunge come per l'attacco e, entro 1,5 m, tenta la spinta al posto di un attacco. **G** una seconda volta passa alla spinta a terra (prono, voce 049), una terza volta annulla.
 - **J** (o pulsante `SALTO`): modalità Salto; l'anteprima mostra l'arco e il clic sul terreno salta in quel punto. **J** di nuovo annulla (voce 048).
+- **1–0** (o pulsanti della barra degli incantesimi, sopra il pannello azioni; voce 060): sceglie l'incantesimo nella posizione corrispondente della lista dell'unità. Ripremere lo stesso tasto cambia il livello dello slot fra quelli disponibili. Il clic su un'unità sceglie il bersaglio: con più raggi, dardi o bersagli si clicca più volte (anche sulla stessa unità) e **Invio** lancia subito con quelli scelti, mandando i dardi rimasti sull'ultimo bersaglio. Per Palla di fuoco il clic sul terreno sceglie il centro. **Tasto destro** annulla. Per la Punizione divina il tasto prepara la punizione per il prossimo colpo in mischia, la seconda pressione alza lo slot e la successiva annulla.
 - **L** (o clic sull'intestazione del registro): mostra o nasconde il registro di combattimento (voce 047).
 - **V:** mostra o nasconde i coni di vista delle guardie (visibili all'avvio). Cambia solo la visualizzazione: le regole di vista restano attive.
 - **Rotellina su / giù:** avvicina / allontana dolcemente la camera dell'unità attiva, fra 4,5 e 22 metri. Avvicinandosi la camera si abbassa; lo zoom resta uguale al cambio turno.
@@ -47,9 +48,9 @@ Durante l'animazione di attacco i comandi sono brevemente bloccati e l'HUD lo se
 | Schede | `Data/DT_CombatSheets` (struttura `Data/S_CombatSheet`) |
 | Ezio | Halfling Ladro 5 Furfante (la sottoclasse non ha ancora effetti di combattimento nel prototipo): HP 38, CA 16, velocità 7,5 m, stocco +7, 1d8+4, balestra leggera +7, 1d8+4, gittata 24/96 m, Attacco furtivo 3d6, Schivata prodigiosa |
 | Nephilim | Umano, Guerriero 5 Cavaliere runico (voce 058, sostituisce le manovre del Maestro di battaglia della voce 049): HP 49, CA 18, spada lunga e scudo +7, 1d8+6 (Duellare), 2 attacchi, Azione impetuosa (1 per scontro), Potenza del gigante (3 usi), Runa del fuoco e Runa della pietra (1 uso ciascuna per scontro; la pietra sostituisce la nuvola nella voce 059), CD delle rune 14 |
-| Zestial | Aasimar, Paladino 5 Giuramento della Gloria (voce 056): HP 44, CA 17 (cotta di maglia, stile Difesa), alabarda +6, 1d10+3 a due mani, senza portata 3 m come in BG3 (voce 057), 2 attacchi, Atletica +6, salti 4,8 m. Incantesimi, Punizione divina e Incanalare divinità non ancora implementati |
-| Dreyfus | Aasimar, Stregone 5 Discendenza draconica (voce 056): HP 37, CA 15, colpo senz'armi +2, 1 danno (1 + For −1, minimo 1; voce 057), 1 attacco. La bacchetta è il suo focus per gli incantesimi, non un'arma. Incantesimi non ancora implementati |
-| Occhio Torvo | Drow, Warlock 5 dell'Insondabile (voce 056): HP 38, CA 13, scimitarra del Patto della Lama +7 (Carisma), 1d6+4, 2 attacchi con Lama assetata (voce 057). Incantesimi e invocazioni non ancora implementati |
+| Zestial | Aasimar, Paladino 5 Giuramento della Gloria (voce 056): HP 44, CA 17 (cotta di maglia, stile Difesa), alabarda +6, 1d10+3 a due mani, senza portata 3 m come in BG3 (voce 057), 2 attacchi, Atletica +6, salti 4,8 m. Incantesimi (voce 060): Benedizione, Cura ferite, Punizione divina; CD 14, attacco +6, modificatore +3, slot 4 di 1° e 2 di 2° livello. Gli altri incantesimi della lista, Imposizione delle mani e Incanalare divinità non sono ancora implementati |
+| Dreyfus | Aasimar, Stregone 5 Discendenza draconica (voce 056): HP 37, CA 15, colpo senz'armi +2, 1 danno (1 + For −1, minimo 1; voce 057), 1 attacco. La bacchetta è il suo focus per gli incantesimi, non un'arma: compare in mano solo durante il lancio. Incantesimi (voce 060): Dardo di fuoco, Dardo incantato, Scudo, Palla di fuoco; CD 15, attacco +7, modificatore +4, slot 4/3/2. Gli altri incantesimi della lista e la metamagia non sono ancora implementati |
+| Occhio Torvo | Drow, Warlock 5 dell'Insondabile (voce 056): HP 38, CA 13, scimitarra del Patto della Lama +7 (Carisma), 1d6+4, 2 attacchi con Lama assetata (voce 057). Incantesimi (voce 060): Deflagrazione occulta (2 raggi, ciascuno 1d10+4 con Deflagrazione agonizzante) e Maleficio; CD 15, attacco +7, 2 slot del patto di 3° livello. Gli altri incantesimi della lista e le altre invocazioni non sono ancora implementati |
 | Guardie | Veterano: HP 58, CA 17, spada lunga +5, 1d8+3, 2 attacchi; balestra pesante +3, 1d10+1, gittata 30/120 m |
 | Tiro per colpire | d20 + bonus ≥ CA; 20 naturale critico (dadi raddoppiati, compreso il furtivo), 1 naturale sempre mancato |
 | Impatto | Dopo 0,22 secondi dall'inizio dell'attacco |
@@ -70,6 +71,8 @@ Durante l'animazione di attacco i comandi sono brevemente bloccati e l'HUD lo se
 | Spinta (voce 048) | Sostituisce un attacco dell'azione Attacco, contro un nemico entro 1,5 m: d20 + Atletica contro d20 + la migliore fra Atletica e Acrobazia del bersaglio; il pareggio fallisce, come in 5e. Se riesce, il bersaglio è spinto di 1,5 m in direzione opposta all'attaccante. Lo spostamento forzato non provoca attacchi di opportunità |
 | Salto (voce 048) | Azione bonus, come in Baldur's Gate 3: salto in linea retta fino alla gittata della scheda (salto in lungo di 5e con rincorsa, Forza × 0,3 m: Ezio 3 m, Nephilim 5,4 m), pagando in movimento la distanza orizzontale. Non provoca attacchi di opportunità |
 | Aiutare (voce 046) | Azione, entro 1,5 m da un alleato a terra o stabile: si rialza con 1 HP. Versione di Baldur's Gate 3, non quella di 5e che dà vantaggio. Schivare non è prevista, come in Baldur's Gate 3 |
+| Incantesimi (voce 060) | Trucchetti a volontà; gli incantesimi di livello spendono lo slot più basso disponibile, oppure quello scelto ripremendo il tasto, e migliorano con lo slot (dadi, dardi o bersagli in più). Le forme sono tiro per colpire (Dardo di fuoco, Deflagrazione occulta), area con tiro salvezza e metà danno (Palla di fuoco, colpisce anche gli alleati e chi la lancia, come in 5e), dardi automatici (Dardo incantato), cura (Cura ferite, rialza chi è a terra), benedizione (Benedizione: +1d4 ai tiri per colpire e ai TS), maledizione (Maleficio: +1d6 necrotico ai colpi di chi lo lancia), punizione al colpo (Punizione divina: 2d8 radianti +1d8 per slot oltre il 1°) e reazione automatica (Scudo: +5 CA fino al proprio turno se il colpo altrimenti andrebbe a segno). Dopo un incantesimo lanciato con l'azione bonus, l'azione può lanciare solo trucchetti, e viceversa |
+| Concentrazione (voce 060) | Benedizione (10 round) e Maleficio (tutto lo scontro). Un nuovo incantesimo a concentrazione termina il precedente; a 0 HP termina; a ogni danno chi si concentra fa un TS di Costituzione con CD 10 o metà del danno, se maggiore |
 | Fine dello scontro | Una squadra interamente a 0 HP: per gli alleati basta che siano entrambi a terra, come in Baldur's Gate 3 |
 
 Il riferimento è Baldur's Gate 3: movimento libero e naturale sul NavMesh, anche di pochi passi, misurato in metri, senza griglia né regole sulle diagonali. Velocità per razza (voce 033), attacco a distanza (voci 034 e 043), copertura (voce 035), Schivata prodigiosa e Azione impetuosa (voce 042) sono descritti sotto. Elusione (Ladro di livello 7) non appartiene al livello 5 delle schede e non è prevista.
@@ -133,6 +136,51 @@ Voce 049. Il tiro salvezza è comune; le condizioni sono quelle che le meccanich
   - `StoneRuneCheck(Indice)` è chiamata da `EndTurn` per l'unità che termina il turno, se non è già affascinata: cerca un alleato con `StoneRuneLeft`, reazione libera ed entro 9 m, spende reazione e uso, chiede il TS di Saggezza e imposta `Charmed` / `CharmDC`. `IsCharmed` blocca movimento (`MoveSpeed`), azioni in `StartTurn` e reazioni in `CanOpportunityReact`; `EndTurn` fa il TS per riprendersi. `CloudRedirect` (voce 058) è stata rimossa e gli attacchi tornano a colpire il bersaglio originale.
   - `IsRestrained` e `MoveSpeed` gestiscono il trattenuto in `CondAdv`, `CondDis`, `SavingThrow`, `StartTurn`, `UseDash`, `PlanAITurn`, `AIMovementBudget` e `AIShoveValue`; `EndTurn` fa il TS per liberarsi.
   - `ShoveChance(Attaccante, Bersaglio)` calcola la probabilità della Spinta con l'eventuale vantaggio di entrambi; la usano `ShoveOdds` e `AIShoveValue`, mentre `TryShove` tira il secondo dado.
+
+## Incantesimi
+
+Sistema introdotto nella voce 060, guidato dai dati e in stile Baldur's Gate 3. Le regole sono in Blueprint; `DT_Spells` contiene i valori.
+
+- **Dati:** `Data/S_Spell` e `Data/DT_Spells` (una riga per incantesimo: `DisplayName`, `Level`, `Cost` 0 azione / 1 bonus / 2 reazione / 3 al colpo, `Form`, `RangeM`, `RadiusM`, `Count` e `CountPerLevel`, `DiceCount`, `DiceSides`, `DiceBonus`, `AddMod`, `DicePerLevel`, `SaveAbility`, `HalfOnSave`, `Concentration`, `Rounds`, `Element`, `Color`). Forme: 0 tiro per colpire, 1 area con TS, 2 dardi automatici, 3 cura, 4 benedizione, 5 maledizione, 6 punizione al colpo, 7 reazione automatica. Nella scheda (`S_CombatSheet`): `SpellMod`, `SpellDC`, `SpellAttack`, `Slots1`–`Slots3` e `Spells`, cioè le righe di `DT_Spells` separate da virgole nell'ordine dei tasti. Per aggiungere un incantesimo di una forma esistente basta una riga nella tabella e il suo nome nella scheda.
+- **Caricamento:** `LoadSheets` riempie per unità `SpellMod`, `SpellDC`, `SpellAtk`, `SlotsLeft` (3 valori per unità, indice `unità × 3 + livello − 1`), `SpellList`, `ConcSpell`, `ConcEnd`, `BlessedBy`, `HexedBy` e `ShieldUp`, poi chiama `LoadSpells`, che copia `DT_Spells` negli array `Sp*`. Gli slot del patto di Occhio Torvo sono 2 slot di 3° livello: Maleficio, che è di 1°, viene lanciato a livello 3 come per un warlock.
+- **Scelta:** `SelectSpell(posizione)`, dai tasti 1–0 o dai pulsanti dell'HUD (`Spell0`…`Spell9`). `CastBlock` indica il motivo per cui non si può lanciare: slot finiti, azione o azione bonus già usata, regola di un solo incantesimo di livello per turno fra azione e azione bonus, nessun attacco rimasto per la Punizione. Poi imposta `SpellSel` e `CastLevel` (`SlotFor`: lo slot più basso disponibile; `NextSlot`: il successivo, con ritorno al primo). La Punizione usa invece `SmiteMode` / `SmiteLevel`. `CancelSpell` (tasto destro) annulla.
+- **Anteprima:** con `SpellSel` ≥ 0, `UpdatePreview` chiama `SpellPreview` con il punto e l'unità sotto il cursore (`UnitAt`). Mostra nome, slot, bersagli scelti, il motivo di un bersaglio non valido (`TargetCheck`: nemico o alleato, gittata, copertura totale per le forme offensive) e poi i dati della forma: per i tiri per colpire `SpellHitInfo` (probabilità con vantaggio o svantaggio, copertura, Benedizione e Scudo), per l'area le creature dentro il raggio e non riparate con la probabilità di fallire il TS (`SaveFailPct`, Benedizione compresa) e `(ALLEATO!)` per il fuoco amico. L'HUD disegna il cerchio dell'area (`DrawSpellArea`).
+- **Lancio:** `SpellClick` raccoglie i bersagli in `SpellTargets`, o il centro in `SpellCenter`, e alla quantità richiesta chiama `CastSpell`; `ConfirmSpell` (**Invio**) lancia prima. `CastSpell` spende slot e azione, imposta `FeedbackTime` 1,7, fa girare l'unità e chiama `PlayCastFeedback`, poi risolve subito tutti i tiri:
+  - tiri per colpire: `RollSpellAttack`, simile a `RollAttack`, con copertura, svantaggio da nemico adiacente, vantaggio da nascosto e condizioni, Benedizione e Scudo, critico con dadi raddoppiati;
+  - aree: un solo tiro di danno e un TS per creatura con `SavingThrow`;
+  - dardi: un tiro per dardo;
+  - cure: `HealUnit`, che usa `ReviveUnit` per chi è a terra;
+  - effetti a concentrazione: `BlessedBy` o `HexedBy`.
+
+  I danni vanno nella coda `SpellQIdx` / `SpellQHit` / `SpellQDmg` / `SpellQCrit`. L'evento `SpellRelease` attende 0,75 s, genera gli effetti visivi (`SpawnFx`) e dopo altri 0,3 s applica la coda con `ApplyHit`.
+- **Linea di vista delle aree (voce 061):**
+  - `PointClear(Da, A)` traccia sul canale Visibility ignorando le unità.
+  - Il centro di Palla di fuoco deve essere visibile da chi lancia, tracciando dagli occhi (+60 cm) al punto +80 cm; altrimenti anteprima e clic rispondono "nessuna linea di vista sul punto".
+  - `InBlast(Unità, Incantesimo, Incantatore, Centro)` include una creatura se è viva o a terra, entro il raggio e raggiungibile dal centro (+80 cm) al centro o alla testa della creatura. Come in 5e, chi ha copertura totale rispetto al punto d'origine non è colpito.
+  - Anteprima e lancio usano la stessa funzione.
+- **Danno comune:** il corpo di `ResolveAttack` è diventato la funzione `ApplyHit`, così più colpi nello stesso istante, da aree o dardi, si applicano tutti. `ResolveAttack` resta un evento: attende 0,22 s e chiama `ApplyHit`. Alla fine `ApplyHit` chiama `ConcentrationCheck`.
+- **Concentrazione:** `ConcSpell` e `ConcEnd` per l'incantatore. `EndConcentration` toglie gli effetti legati a lui e lo scrive nel registro. `StartTurn` termina la concentrazione quando il round raggiunge `ConcEnd`.
+- **Al colpo:** `SpellOnHit(Attaccante, Bersaglio, Colpito, Critico, Mischia)`, chiamata da `TryAttack`, `TryRangedAttack`, `OpportunityAttack` e dai dardi e raggi degli incantesimi, aggiunge:
+  - Maleficio, solo per i colpi di chi l'ha lanciato;
+  - Punizione divina, solo in mischia nel proprio turno, spendendo lo slot scelto, con al massimo 5d8 e dadi raddoppiati sul critico.
+
+  `RuneOnHit` del Cavaliere runico resta separata.
+- **Scudo:** `ShieldReact` è chiamata da `RollAttack` e `RollSpellAttack` quando il colpo andrebbe a segno senza critico e il totale è inferiore alla CA + 5. Spende reazione e slot, imposta `ShieldUp` e il colpo manca. Il +5 vale anche per i tiri successivi e per le probabilità di `AttackOdds`; `StartTurn` lo toglie.
+- **Benedizione:** `BlessDie` aggiunge 1d4 in `RollAttack`, `RollSpellAttack` e `SavingThrow`, e il registro lo indica (`benedizione +n`). `HitPct` calcola la probabilità esatta con il d4 per `AttackOdds` e per l'anteprima degli incantesimi.
+- **Presentazione:** `BP_CombatUnit` ha `CastAnim` e `FocusItem`. `PlayCastFeedback` gira l'unità verso il bersaglio, mostra il focus nella mano dell'arma da mischia, riproduce la clip compressa in 1,5 s e torna all'Animation Blueprint, o alla posa prona. Clip: Zestial `A_Zestial_Charged_Spell_Cast`, Dreyfus `A_Dreyfus_Charged_Spell_Cast` con `DA_Wand`, Occhio Torvo `A_OcchioTorvo_Charged_Spell_Cast_1`. Gli effetti usano `BP_CombatBolt` con `SetSpellLook(Colore, Raggio)`: con raggio 0 è un proiettile sferico del colore dell'incantesimo, con raggio > 0 una sfera che si espande fino al raggio e svanisce in 0,75 s (materiale additivo `Materials/M_SpellFX`, parametri `Color` e `Glow`).
+- **HUD:**
+  - `DrawSpellBar` disegna, sopra il pannello azioni, un pulsante per incantesimo: numero, nome, costo e livello. È dorato se selezionato e mostra lo slot scelto; è grigio se `CastBlock` lo impedisce, ma il clic mostra comunque il motivo.
+  - A destra compaiono gli slot rimasti e la concentrazione in corso.
+  - `IsPointOverUI` include la barra (`SpellBarTop`).
+  - La barra dell'iniziativa mostra `BENEDETTO`, `MALEDETTO`, `SCUDO` e `CONC`.
+- **Limiti:**
+  - Gli effetti visivi sono provvisori (sfere luminose). Le clip di lancio sono compresse e il rilascio non è sincronizzato con il gesto.
+  - Le creature riparate dall'esplosione non compaiono nell'elenco dell'anteprima, ma il cerchio le include comunque.
+  - Il Maleficio non dà svantaggio alle prove e non si sposta su un nuovo bersaglio.
+  - Scudo non annulla Dardo incantato: nessun nemico lancia incantesimi.
+  - Lo slot da usare per Scudo e per la Punizione è sempre il più basso disponibile, salvo la scelta con il tasto.
+  - L'IA delle guardie non tiene conto di Benedizione, Maleficio o Scudo nelle sue scelte.
+  - Le liste complete (fase successiva) e l'incantatore nemico non sono ancora implementati.
 
 ## Nascondersi
 
@@ -346,12 +394,14 @@ Tutti gli asset specifici sono sotto `/Game/CombatPrototype/`.
 | `BP_CombatUnit_Nephilim` | Configurazione di Nephilim: mesh e Skeleton propri, Animation Blueprint, 600 cm/s, attacco. |
 | `BP_CombatUnit_Zestial`, `BP_CombatUnit_Dreyfus`, `BP_CombatUnit_OcchioTorvo` | Duplicati di `BP_CombatUnit_Nephilim` con mesh, Animation Blueprint e clip propri (voce 056). Zestial impugna `DA_Halberd`, Occhio Torvo `DA_Scimitar`, Dreyfus nessuna arma (voce 057). |
 | `BP_CombatUnit_Guard` | Configurazione delle guardie: balestra pesante iniziale e posa di mira (voce 043). |
-| `BP_CombatBolt` | Dardo visibile dei tiri a distanza (voce 044). |
+| `BP_CombatBolt` | Dardo visibile dei tiri a distanza (voce 044). Dalla voce 060 anche proiettile ed esplosione degli incantesimi (`SetSpellLook`, `BurstRadius`). |
+| `Materials/M_SpellFX` | Materiale additivo non illuminato degli effetti degli incantesimi, parametri `Color` e `Glow` (voce 060). |
 | `Materials/M_CombatBolt` | Materiale emissivo arancione del dardo. |
 | `Animations/AN_CombatAimCrossbow` | Copia locale di `MF_Rifle_Idle_ADS`, posa di mira delle guardie. |
 | `BP_CombatHUD` | Interfaccia Canvas a scala adattiva: barra dell'iniziativa, pannello azioni con pulsanti, registro di combattimento, percorso, probabilità, riquadro del tiro, barre HP e testo flottante. |
 | `Data/S_CombatSheet` | Struttura della scheda di combattimento. |
 | `Data/DT_CombatSheets` | Schede di Ezio, Nephilim, Zestial, Dreyfus, Occhio Torvo e Guardia. |
+| `Data/S_Spell`, `Data/DT_Spells` | Struttura e tabella degli incantesimi (voce 060). |
 | `Animations/AN_CombatAttack` | Copia locale di `MM_Attack_01`. |
 | `Animations/AN_CombatHit` | Copia locale di `MM_HitReact_Front_Lgt_01`. |
 | `Animations/AN_CombatDeath` | Copia locale di `MM_Death_Front_01`. |
@@ -368,7 +418,7 @@ Zestial, Dreyfus e Occhio Torvo (voce 056) hanno la stessa struttura in `/Game/C
 | Dreyfus | `A_Dreyfus_Axe_Spin_Attack` a 2x | `A_Dreyfus_HitReaction` a 2,83x | `A_Dreyfus_Death` | `A_Dreyfus_Jump_InPlace` |
 | Occhio Torvo | `A_OcchioTorvo_Axe_Spin_Attack` a 2x | `A_OcchioTorvo_HitReaction` a 4,5x | `A_OcchioTorvo_Death` | `A_OcchioTorvo_Jump_InPlace` |
 
-Le clip di incantesimo (`Charged_Spell_Cast`, `Skill_01`, `Skill_03`) sono importate e saranno usate dal sistema degli incantesimi.
+Le clip di incantesimo `Charged_Spell_Cast` sono usate per il lancio dalla voce 060 (`CastAnim`). `Skill_01` e `Skill_03` di Dreyfus e Occhio Torvo restano disponibili.
 
 Le regole sono nei grafi Blueprint. Python è stato usato solo per authoring, ispezione e prove nell'editor tramite Unreal MCP.
 
