@@ -1787,3 +1787,165 @@ Nella voce 054 la Spinta era stata esclusa dall'IA perché, con le schede attual
   - Spinta contro un bersaglio con bonus bassi, con `AIShoveBias` 1: nessuna scheda attuale lo permette; il caso è coperto solo dal calcolo.
   - Immagine della guardia che spinge e del bersaglio prono: non ispezionata a video.
   - Build pacchettizzata.
+
+## 056 — 2026-11-26 — Party completo: Zestial, Dreyfus e Occhio Torvo; controller a N unità
+
+Autore: Claude Code
+Tipo: Funzionalità / Personaggi / Refactoring
+Stato: Attuale
+
+### Richiesta e scelte
+
+L'utente vuole il party completo e introdurre gli incantatori. Ha chiesto tre personaggi nuovi:
+
+- Zestial, Paladino del Giuramento della Gloria, aasimar;
+- Dreyfus, Stregone di Discendenza draconica, aasimar;
+- Occhio Torvo, Warlock dell'Insondabile, drow.
+
+Ha anche precisato la squadra esistente: Nephilim è umano e Guerriero runico, Ezio è halfling e Ladro Furfante. I modelli Meshy erano in sette zip sotto `Content/Characters`: un rig per personaggio, più morte e reazione al colpo separate per Dreyfus e Occhio Torvo. L'utente ha chiesto di cancellare gli zip a lavoro finito e di non animare i manichini, che saranno sostituiti.
+
+Le scelte confermate dall'utente prima di cominciare sono:
+
+- schede di livello 5 proposte da Claude Code;
+- conversione di Nephilim a Cavaliere runico;
+- nemici aumentati, più un incantatore nemico.
+
+Il lavoro è diviso in fasi. Questa voce copre la prima:
+
+- personaggi importati;
+- controller generalizzato da 4 unità fisse a N unità in due squadre;
+- 5 alleati contro 3 Veterani.
+
+Le fasi successive sono: Nephilim Cavaliere runico; sistema degli incantesimi; incantesimi dei tre personaggi; incantatore nemico.
+
+- **Squadre per indice, non per classe:** gli alleati occupano gli indici 0..`AllyCount`−1, i nemici seguono. È la modifica più piccola rispetto al codice esistente, che già distingueva le squadre con `< 2`, e non richiede un nuovo array di squadra.
+- **Armi dei personaggi nuovi:**
+  - Zestial impugna la spada lunga esistente.
+  - Dreyfus e Occhio Torvo per ora attaccano con un pugnale senza modello: i loro attacchi veri saranno i trucchetti del sistema degli incantesimi.
+- **Schede (livello 5):**
+  - Zestial: For 16, Car 16. Spada lunga con lo stile Duellare, cotta di maglia e scudo, quindi CA 18 e svantaggio a Furtività.
+  - Dreyfus: Car 18. CA 15 dalla Resilienza draconica; HP 37 con il bonus della discendenza.
+  - Occhio Torvo: Car 18, armatura di cuoio, CA 13.
+  - Tiri salvezza con le competenze di classe: Paladino Sag/Car, Stregone Cos/Car, Warlock Sag/Car.
+
+### Modifiche
+
+- **Sorgenti:**
+  - gli zip sono stati estratti in `SourceArt/Characters/Zestial/`, `Dreyfus/` (con `Death/` e `HitReaction/`) e `OcchioTorvo/` (idem): 95 file;
+  - i sette zip sono stati cancellati da `Content/Characters`.
+- **Asset dei personaggi** (`/Game/Characters/<Nome>/`):
+  - mesh importata con Interchange senza materiali, con Skeleton e PhysicsAsset propri (67 ossa per Zestial e Dreyfus, 77 per Occhio Torvo);
+  - quattro texture importate da PNG (normal non sRGB / Normalmap, roughness e metallic come Masks);
+  - `M_<Nome>` duplicato da `M_Nephilim`, con le texture sostituite e assegnato allo slot `BakedMaterial`;
+  - tutte le clip importate come sole animazioni sullo Skeleton del personaggio (20, 22 e 22): `Dead` diventa `Death`, `Face_Punch_Reaction` diventa `HitReaction`, il salto sul posto diventa `Jump_InPlace`;
+  - `BS_<Nome>_Locomotion` (Idle 0, Walk 167, Run 600 cm/s, come Nephilim);
+  - `ABP_<Nome>` duplicato da `ABP_Nephilim`, con Skeleton e Blend Space del personaggio.
+- **Unità:** `BP_CombatUnit_Zestial`, `BP_CombatUnit_Dreyfus` e `BP_CombatUnit_OcchioTorvo` sono duplicati di `BP_CombatUnit_Nephilim`. Hanno mesh, Animation Blueprint, attacco, reazione, morte e salto propri (play rate nella guida). Solo Zestial ha `DA_Longsword`.
+- **`DT_CombatSheets`:**
+  - nuove righe `Zestial`, `Dreyfus` e `OcchioTorvo`;
+  - Ezio diventa `Ladro 5 (Furfante)` e la razza di Nephilim diventa `Umano`;
+  - Nephilim mantiene per ora classe e manovre.
+- **`BP_CombatController`:**
+  - nuove variabili `AllyCount` (5) e `UnitCount` (lunghezza di `Units`, 8), impostate in BeginPlay;
+  - BeginPlay crea le sette unità aggiuntive, con le guardie rivolte a ovest; `Names` e le righe di `LoadSheets` sono estesi;
+  - 35 funzioni riscritte: ogni `< 2`, `>= 2`, `range 2`, `range 4`, `range 2 4`, `TurnPos >= 4` e `mod 4` sugli indici delle unità usa `AllyCount` e `UnitCount`. Restano fissi i cicli che non riguardano le unità: i campioni di `CoverBonus` e i segmenti dell'arco di `EvalJump`;
+  - `HasAllyNear` (Attacco furtivo) cerca qualunque compagno di squadra vivo adiacente al bersaglio, non più l'unico compagno;
+  - `HasDownedAlly` cerca qualunque alleato a terra;
+  - nuova `HelpTarget()`: primo alleato a terra entro 1,5 m, oppure −1. La usano `CanHelp` e `UseHelp`, che prima rialzavano sempre l'altro dei due alleati;
+  - `AIShoveValue` somma il guadagno di ogni altra guardia viva che agisce prima del bersaglio e lo raggiunge, non più di una sola;
+  - nuova `TeamDefeated(Allies)`: in `ResolveAttack` decide vittoria ("tutti i nemici sconfitti") e sconfitta ("tutto il gruppo è a terra") al posto del controllo fisso sugli indici 0–1 e 2–3.
+- **`BP_CombatHUD`:**
+  - barra dell'iniziativa, feedback sulle unità, coni di vista, pannello delle azioni, linea di mira, limite nemico, anteprima del percorso e pulsante Fine turno usano `AllyCount` e `UnitCount`;
+  - `ComputeLayout` allarga la barra a 120 + 156 × N px (scalati), con un controllo di validità del controller.
+- `CombatPrototype.md` e `CONSTITUTION.md` aggiornati: squadre, schede, asset, posizioni iniziali, Aiutare e Spinta con più guardie.
+
+### Verifiche
+
+- **Compilazione:**
+  - `BP_CombatController`, `BP_CombatHUD`, i tre `ABP_<Nome>` e le tre unità compilati con avvisi come errori, stato aggiornato;
+  - le 38 funzioni del controller rilette dall'editor e confrontate con il testo voluto: uguali, salvo nomi di variabili temporanee normalizzati dal DSL in `CanHelp`, `UseHelp` e `AIShoveValue`;
+  - modifiche dell'EventGraph e di `LoadSheets` applicate senza avvisi. Asset salvati; nessun pacchetto sporco a fine lavoro.
+- **PIE, avvio:**
+  - 8 unità con le classi corrette;
+  - `AllyCount` 5, `UnitCount` 8, HP e CA dalle schede;
+  - iniziativa ordinata su 8 unità.
+- **PIE, immagine** a zoom massimo:
+  - i tre modelli sono texturizzati, in piedi e orientati, con le altezze relative corrette;
+  - la barra dell'iniziativa mostra 8 schede leggibili e il pannello indica `Occhio Torvo - Warlock 5 (Insondabile)`.
+- **PIE, scontro automatico** (alleati che passano il turno, 13 round):
+  - le guardie si avvicinano e attaccano; le unità a terra fanno i tiri contro la morte (Dreyfus ha fatto 20 e si è rialzato con 1 HP); i morti vengono saltati;
+  - la Guardia 3 ha scelto la Spinta a terra contro Occhio Torvo ("riesce al 62%"), l'ha vinta e ha attaccato con vantaggio. È il primo riscontro in PIE del caso che la voce 055 lasciava coperto solo dal calcolo: un bersaglio con Atletica e Acrobazia basse, con `AIShoveBias` 1;
+  - con tutti e cinque a terra lo scontro termina con "SCONFITTA - tutto il gruppo e a terra." e si blocca.
+- **PIE, vittoria:** con `ForcedD20` 20 nei soli turni alleati e le guardie spostate accanto all'alleato di turno, le tre guardie cadono nel round 3 e appare "VITTORIA - tutti i nemici sconfitti.".
+- **PIE, Aiutare:**
+  - con Dreyfus a terra lontano, `HelpTarget` vale −1 e `CanHelp` è falso;
+  - avvicinato a Occhio Torvo, `HelpTarget` vale 3 e `UseHelp` lo rialza con 1 HP.
+- **Log:** nessun `Blueprint Runtime Error`, `Accessed None` o accesso fuori dai limiti nelle sessioni PIE.
+- **Incidente:** durante una serie di letture DSL dell'intero controller l'editor è andato di nuovo in esaurimento di memoria (file di paging), come nella voce 054. Gli asset importati erano già salvati. L'editor è stato riavviato e le letture sono state rifatte a blocchi.
+- **Non verificati:**
+  - Impugnatura della spada di Zestial in primo piano: la calibrazione è quella di Nephilim e nell'immagine è visibile solo da lontano.
+  - Animazioni di attacco, reazione, morte e salto dei tre personaggi a video: sono state viste in esecuzione solo da lontano.
+  - Movimento al clic con i tre nuovi personaggi.
+  - Attacchi di opportunità con più di due nemici adiacenti.
+  - Build pacchettizzata.
+- **Non toccati:** i tre zip comparsi in `Content/Items/` (sciabola, modello, bacchetta), estranei a questa richiesta.
+
+## 057 — 2026-11-26 — Alabarda di Zestial, scimitarra di Occhio Torvo e bacchetta di Dreyfus
+
+Autore: Claude Code
+Tipo: Funzionalità / Oggetti
+Stato: Attuale
+
+### Richiesta e scelte
+
+L'utente ha messo tre zip in `Content/Items`. I modelli e la loro destinazione sono:
+
+- la sciabola curva è la scimitarra di Occhio Torvo;
+- il modello `Meshy_AI_model_20260724` è l'alabarda di Zestial;
+- la bacchetta è di Dreyfus.
+
+La bacchetta non è un'arma: va impugnata per gli incantesimi, mentre in combattimento Dreyfus resta a mani nude.
+
+Le regole delle schede (voce 056) sono state adattate alle armi:
+
+- **Zestial:** l'alabarda si usa a due mani, quindi niente scudo. Lo stile di combattimento passa da Duellare a Difesa, così la CA è 17 e non servono regole nuove. Combattere con armi possenti avrebbe richiesto un ritiro dei dadi bassi. La portata di 3 m non è implementata, perché Baldur's Gate 3 non ha la portata.
+- **Occhio Torvo:** la scimitarra è un'arma da guerra e il warlock la usa con il Patto della Lama. Attacca con il Carisma (+7, 1d6+4) e, con l'invocazione Lama assetata, fa 2 attacchi al livello 5.
+- **Dreyfus:** colpo senz'armi a +2 (For −1 + competenza 3). Il danno è 1 + For, portato al minimo di 1.
+
+### Modifiche
+
+- **Sorgenti:** estratte in `SourceArt/Items/Weapons/Swords/Scimitar/`, `SourceArt/Items/Weapons/Polearms/Halberd/` e `SourceArt/Items/Focuses/Wand/`. Gli zip originali sono conservati nelle rispettive cartelle `Archives/`, come nella voce 038, e tolti da `Content/Items`.
+- **Asset:** per ogni oggetto, in `/Game/Items/Weapons/Swords/Scimitar/`, `/Game/Items/Weapons/Polearms/Halberd/` e `/Game/Items/Focuses/Wand/`:
+  - `Meshes/SM_<Nome>`, importata con Interchange, un solo slot, Nanite attivo;
+  - `Textures/T_<Nome>_*`;
+  - `Materials/M_<Nome>`, con il flag Nanite. È un duplicato di `M_Rapier` per la scimitarra e di `M_Longsword` per l'alabarda, che ha anche la texture emissiva; la bacchetta, che ha solo il colore, usa un materiale semplice con rugosità 0,6.
+- **Definizioni:** `DA_Scimitar`, `DA_Halberd` e `DA_Wand` sono duplicati di `DA_Longsword`. `DA_Wand` usa il nuovo slot `Focus`, che `EquipMeleeItem` non accetta come arma. Impugnature:
+  - rotazione della spada lunga, calibrata sul rig Mixamo di Nephilim; per la bacchetta con un roll aggiuntivo di 90°;
+  - posizione lungo lo stesso asse, proporzionale alla scala;
+  - scale 0,46 (scimitarra), 1,1 (alabarda) e 0,18 (bacchetta).
+- **Unità:** `BP_CombatUnit_Zestial` riceve `InitialMeleeItem=DA_Halberd`, `BP_CombatUnit_OcchioTorvo` riceve `DA_Scimitar`; Dreyfus resta senza arma.
+- **`DT_CombatSheets`:**
+  - Zestial: CA 17, Alabarda +6, 1d10+3;
+  - Occhio Torvo: Scimitarra (Patto della Lama) +7, 1d6+4, 2 attacchi;
+  - Dreyfus: Colpo senz armi +2, 0 dadi + 1.
+- `CombatPrototype.md` e `CONSTITUTION.md` aggiornati.
+
+### Verifiche
+
+- **Unità:** `BP_CombatUnit_Zestial` e `BP_CombatUnit_OcchioTorvo` compilati con avvisi come errori.
+- **Salvataggi:** salvati la tabella, le due unità e i 22 asset dei tre oggetti; nessun pacchetto sporco a fine lavoro.
+- **Impugnature in PIE**, con riprese ravvicinate fuori schermo:
+  - Nephilim con la scimitarra a confronto: impugnata per l'elsa, lama verso l'alto, posizione corretta;
+  - Occhio Torvo tiene la scimitarra nella mano destra;
+  - Zestial tiene l'alabarda dal terzo inferiore dell'asta, con la testa all'estremità lontana;
+  - Dreyfus tiene la bacchetta nel pugno, con la punta in avanti. Per la prova lo slot è stato messo temporaneamente a `Melee` e poi riportato a `Focus`, verificato dopo il ripristino.
+- **Attacchi in PIE** (`ForcedD20` 20 nei soli turni alleati, guardie accanto):
+  - Occhio Torvo fa due attacchi a +7, 1d6+4, raddoppiati dal critico;
+  - Dreyfus "dadi 0 + 1 = 1";
+  - Zestial due attacchi di alabarda a +6, 2d10+3 critici;
+  - nel log nessun `Blueprint Runtime Error` o `Accessed None`.
+- **Non verificati:**
+  - Impugnature durante le animazioni d'attacco: viste solo in Idle.
+  - Postura dell'alabarda: tenuta con una mano sola, come le clip di attacco con la spada.
+  - Anteprima del colpo senz'armi: probabilmente mostra "0d0+1", testo da sistemare con il sistema degli incantesimi.
+  - La bacchetta non compare ancora in gioco: servirà lo slot focus mostrato durante il lancio, previsto con il sistema degli incantesimi.
