@@ -2237,3 +2237,250 @@ La voce 060 indicava come limite che il centro di Palla di fuoco non controllava
   - creature riparate solo in parte, per esempio dietro un blocco basso: basta che il centro o la testa siano liberi;
   - il clic reale con il mouse.
 
+## 062 — 2026-11-26 — Incantatore nemico (Fanatico del culto) con IA; coni di vista nascosti all'avvio
+
+Autore: Claude Code
+Tipo: Funzionalità
+Stato: Attuale
+
+### Richiesta e scelte
+
+Dopo il commit delle voci 060–061 l'utente ha chiesto di "partire con l'IA", cioè con l'incantatore nemico previsto dal piano della voce 056. Durante il lavoro ha anche chiesto di tenere i coni di vista disabilitati per default.
+
+Scelte:
+- **Mostro:** il Fanatico del culto del Manuale dei mostri, con il manichino come le guardie (per la voce 056 i manichini non vanno animati). Una tinta rosso scuro lo distingue.
+- **Incantesimi:** fra quelli del mostro ho scelto quattro che si appoggiano al sistema esistente con poche forme nuove, riutilizzabili anche per Zestial:
+  - Fiamma sacra: TS su un bersaglio, forma 8;
+  - Infliggi ferite: tiro per colpire in mischia, forma 0;
+  - Scudo della fede: bonus alla CA a concentrazione, forma 9;
+  - Comando: TS o prono, forma 10.
+
+  Blocca persone (paralizzato) e Arma spirituale (evocazione) restano esclusi.
+- **IA a valore atteso**, coerente con la voce 055: l'incantesimo si sceglie confrontando le probabilità mostrate dall'anteprima con il valore dell'arma.
+- **Prono subito:** Comando applica la condizione appena il TS fallisce, invece di far perdere il turno successivo come la variante Prostrati di 5e. È più semplice da gestire nei turni.
+
+### Modifiche
+
+- **Dati:**
+  - `DT_Spells`: righe `SacredFlame` (18 m, 1d8 radiante, TS Des), `InflictWounds` (1,5 m, 3d10 necrotico, +1d10 per livello), `ShieldOfFaith` (azione bonus, 18 m, +2 CA, concentrazione), `Command` (18 m, TS Sag, un bersaglio in più per livello).
+  - `DT_CombatSheets`: riga `Fanatico` (HP 33, CA 13, pugnale +4 1d4+2 ×2, CD 11, +3, slot 4/3).
+- **Nuovi asset:** `BP_CombatUnit_Fanatic`, figlio di `BP_CombatUnit` duplicato dalle guardie senza balestra né posa di mira, e `Materials/MI_Fanatic_01`, `MI_Fanatic_02` (istanze dei materiali del manichino con `Paint Tint` rosso scuro).
+- **`BP_CombatController`:**
+  - `ReceiveBeginPlay` genera il Fanatico a (6,5; 0 m), rivolto a ovest, come nona unità; `Names` e `LoadSheets` includono "Fanatico".
+  - Nuove variabili `ACBuffBy` e `ACBuffAmt`.
+  - Nuove funzioni `AICast`, `AISpellValue`, `PlanAISpell` e `AIBonusSpell`.
+  - Funzioni modificate:
+    - `TargetCheck`: squadre relative all'unità attiva, forme 8–10;
+    - `SpellPreview` e `SpellClick`: più bersagli per la forma 10; `SpellPreview` mostra anche l'anteprima delle forme 8–10;
+    - `CastSpell`: rami delle forme 8, 9 e 10; il ramo finale ora vale solo per le forme 4–5;
+    - `EndConcentration`: toglie il bonus alla CA;
+    - `RollSpellAttack`: attacchi in mischia;
+    - `UnitTag`: `FEDE`;
+    - `AIMeleeStrike`: incantesimo al posto dei colpi dell'arma se il valore atteso è maggiore;
+    - `PlanAITurn`: azione bonus a inizio turno e incantesimo a distanza quando la mischia non è possibile.
+  - Default di `HideCones` portato a `true`, impostato sul CDO, perché lo strumento non espone i valori predefiniti delle variabili. Compilato e salvato; in PIE il valore arriva a `true`.
+- **Documenti:** `CombatPrototype.md` aggiornato (schede, forme, incantesimi dei nemici, arena, asset, tasto V); `CONSTITUTION.md` aggiornato (composizione dei nemici, incantatore nemico).
+
+### Verifiche
+
+- **Compilazione e salvataggio:** `BP_CombatController` compilato con avvisi come errori; `BP_CombatUnit_Fanatic`, i materiali e le tabelle salvati, nessun pacchetto sporco. L'EventGraph del controller conserva i suoi 35 eventi e solo `ReceiveBeginPlay` è cambiato (confronto con la copia letta prima della modifica). `AIMeleeStrike` e `PlanAITurn` riletti: contengono le nuove chiamate e conservano Spinta, balestra e movimenti.
+- **PIE, schieramento:** 9 unità, Fanatico con 33 HP, CA 13, lista e slot corretti; il manichino rosso scuro è visibile. La barra dell'iniziativa contiene 9 schede.
+- **PIE, turni giocati dall'IA:**
+
+  | Situazione | Esito |
+  | --- | --- |
+  | Primo turno | Scudo della fede su di sé (CA 13 → 15, concentrazione, slot di 1° speso), poi Scatto verso gli eroi |
+  | Turni successivi, in mischia | Infliggi ferite al posto del pugnale, con nel registro il confronto fra i valori attesi (6,6 contro 4,1 e 9,1 contro 5,4). Il tiro non ha lo svantaggio da nemico adiacente; tre slot di 1° spesi in tre turni |
+  | Turni successivi, a distanza | Spostato a (9; 4,5 m), con linea di tiro e troppo lontano per la mischia: lancia Fiamma sacra su Zestial (TS Des +0, il più basso); TS fallito 5 e 7 danni, TS riuscito nessun danno |
+  | Turno in cui ha lanciato Scudo della fede | Comando, di 1° livello, è escluso dalla regola dell'unico incantesimo di livello: ha usato il trucchetto |
+  | Turno dopo, con tre guardie adiacenti a Zestial | Sceglie Comando su Zestial, che riesce il TS (22 contro CD 11) |
+
+- **PIE, coni:** con `HideCones` vero all'avvio i coni non compaiono e il pannello indica `[V] coni nascosti`. Immagine ispezionata.
+- **Log:** nessun `Blueprint Runtime Error`, `Accessed None` né accesso fuori indice nelle partite di questa voce.
+- **Effetti collaterali delle prove** (stato di PIE, non degli asset): due chiamate di prova ad `AICast` fatte nel turno di un alleato hanno fatto lanciare a Nephilim ed Ezio incantesimi che non possiedono, perché `AICast` non controlla la lista. Nel gioco `AICast` è chiamata solo dall'IA dei nemici con incantesimi dalla propria lista.
+- PIE è fermo.
+- **Non verificati:**
+  - Comando con TS fallito (prono applicato), mai uscito nelle prove: il ramo chiama la stessa `ApplyProne` della Spinta;
+  - la fine di Scudo della fede per concentrazione interrotta, con il ripristino della CA;
+  - Scudo di Dreyfus contro Infliggi ferite;
+  - l'anteprima delle forme 8–10 per il giocatore, perché nessun alleato ha ancora questi incantesimi;
+  - un incantesimo lanciato con uno slot di 2° livello.
+
+## 063 — 2026-11-26 — Inventario e oggetti in combattimento: pozione di guarigione e sasso da lancio
+
+Autore: Claude Code
+Tipo: Funzionalità
+Stato: Attuale
+
+### Richiesta e scelte
+
+L'utente ha chiesto un inventario e l'uso degli oggetti in combattimento, fornendo la pozione, il sasso e le animazioni per bere e lanciare di ogni personaggio, poi di cancellare gli zip Meshy.
+
+Scelte:
+- **Pozione di guarigione** (2d4+2) come azione bonus, in stile Baldur's Gate 3: su sé stessi o su un alleato entro 1,5 m, e rialza chi è a terra.
+- **Sasso:** arma improvvisata al posto di un attacco, quindi compatibile con Attacco extra. Tiro per colpire e danno con la Forza, senza competenza: 1d4 + For contundente, gittata 6/18 m. Svantaggio oltre 6 m o con un nemico adiacente; copertura come per le armi a distanza.
+- **Dati in tabella:** `DT_Items`; inventario iniziale nelle schede.
+- **IA:** i nemici non usano oggetti.
+
+### Modifiche
+
+- **Asset oggetti** (`/Game/Items`):
+  - `Consumables/HealingPotion` e `Throwables/Stone`: `SM_`, `MI_`, texture `T_*` e `DA_` (`BP_ItemDefinition`);
+  - materiale comune `Items/Core/M_ItemPBR`, copia di `M_Rapier`.
+- **Sorgenti** in `SourceArt/Items/...` e in `SourceArt/Characters/<Nome>/Drink|Throw`.
+- **Animazioni:** `A_<Nome>_Drink` e `A_<Nome>_Throw` per Ezio, Nephilim, Zestial, Dreyfus e Occhio Torvo, importate con Interchange sui rispettivi scheletri.
+- **Dati:**
+  - nuova struttura `S_Item` e tabella `DT_Items`;
+  - `S_CombatSheet`: campi `StrMod` e `Items`. Gli alleati partono con `HealingPotion:2,Stone:3`, i nemici senza oggetti.
+- **`BP_CombatUnit`:**
+  - componente `HandItemMesh`;
+  - variabili `DrinkAnim` e `ThrowAnim`, impostate nei figli;
+  - evento `PlayItemFeedback`. La bevuta usa la mano sinistra e il segmento 1,8–6 s del clip a 2×. Il lancio usa la mano destra e il segmento da 0,8 s a 1,3×, con rilascio a 0,63 s; le armi sono nascoste durante il lancio.
+- **`BP_CombatBolt`:**
+  - `SetItemLook` imposta mesh e materiale dell'oggetto;
+  - con `FromHand` il proiettile parte dalla mano.
+- **`BP_CombatController`:**
+  - nuove funzioni: `LoadItems`, `ParseQty`, `InvIndex`, `ItemQty`, `UnitItemTotal`, `ItemBlock`, `SelectItem`, `UsePotion`, `ThrowCheck`, `ThrowHitInfo`, `TryThrow`, `ItemClick`, `ItemPreview`;
+  - evento `ThrowRelease`;
+  - tasti Z (pozione; premuto due volte la beve), X (sasso) e I (inventario);
+  - funzioni modificate: `LoadSheets`, `ClickCommand`, `UpdatePreview`, `StartTurn`, `CancelSpell`, `SelectSpell`, `ToggleShove`, `ToggleJump`, `ToggleRanged`;
+  - `RollSpellAttack`: svantaggio a lunga gittata tramite `ThrowDis`. Correzione: il controllo della mischia ora richiede `SpellSel ≥ 0`.
+- **`BP_CombatHUD`:**
+  - barra degli oggetti con quantità, sopra la barra degli incantesimi;
+  - pulsante e pannello "Inventario del gruppo" (`DrawItemBar`, `DrawInventory`);
+  - `IsPointOverUI` e i clic aggiornati.
+- **Zip Meshy:** cancellati da `Content/Items` e `Content/Characters` (12 file), dopo aver controllato che gli FBX fossero estratti in `SourceArt`.
+
+### Verifiche
+
+- **Compilazione:** controller, HUD, unità e proiettile compilati con avvisi come errori e salvati; nessun pacchetto sporco. L'EventGraph del controller conserva i 35 eventi precedenti invariati, più 4 nuovi. Quello dell'unità conserva tutti gli eventi.
+- **PIE, dati:** quantità e Forza caricate correttamente.
+- **PIE, lancio:**
+  - Zestial sulla Guardia 3 a 7,2 m: svantaggio, +3, CA 17, un attacco consumato e un sasso in meno; anteprima "Colpire 12% (svantaggio)";
+  - Dreyfus adiacente alla Guardia 1: svantaggio, −1;
+  - copertura totale rifiutata;
+  - il proiettile usa `SM_Stone` e `MI_Stone` e parte dalla mano (evento `ThrowRelease` chiamato direttamente con un colpo mancato).
+- **PIE, pozione:**
+  - Zestial beve con il tasto Z premuto due volte: azione bonus consumata, una pozione in meno, registro aggiornato;
+  - rifiuto per un alleato oltre 1,5 m e per i nemici;
+  - il clic destro annulla l'oggetto.
+- **Immagini ispezionate:** barra degli oggetti, pannello dell'inventario, Zestial ed Ezio che portano la pozione alla bocca, posa di lancio. Il sasso in mano è piccolo e poco visibile.
+- **Effetti delle prove** (solo stato di PIE): Dreyfus teletrasportato vicino alla Guardia 1; 12 danni di prova a Nephilim con `ApplyHit`.
+- **Non verificati:**
+  - la cura effettiva di un alleato ferito: la prova si è fermata con Ezio a 1,75 m;
+  - la rianimazione di un alleato a terra con la pozione;
+  - un lancio a segno con il danno applicato.
+- **Difetti noti:**
+  - il messaggio "l alleato" è senza apostrofo;
+  - il testo del tiro mostra "+ -1";
+  - il registro della cura riporta il valore tirato anche quando gli HP sono già al massimo.
+- **Documenti:** `CombatPrototype.md` e `CONSTITUTION.md` non sono ancora aggiornati per questa voce.
+- PIE è fermo.
+
+
+## 064 — 2026-11-26 — Traslazione della camera in partita con WASD
+
+Autore: Codex
+Tipo: Funzionalità
+Stato: Attuale
+
+### Richiesta e scelte
+
+L'utente ha chiesto il WASD per la camera in partita. I tasti traslano l'inquadratura sul piano rispetto al suo orientamento a 9 m/s, con velocità uniforme in diagonale. Lo scostamento massimo è di 12 m e C ricentra sull'unità attiva.
+
+### Modifiche
+
+- In `BP_CombatController`, `UpdateCameraZoom` aggiorna anche lo scostamento orizzontale dello Spring Arm di ogni unità. Lo scostamento è condiviso fra le unità. Il movimento delle unità resta al clic.
+- Aggiornati `CombatPrototype.md` e `CONSTITUTION.md`.
+
+### Verifiche
+
+- Controller compilato con avvisi trattati come errori e salvato. Riletto il grafo generato.
+- PIE su `Lvl_CombatPrototype`: provati i quattro tasti e W+D. Verificati lo spostamento della camera con pawn fermo, il limite a 1.200 cm, il ricentramento con C, lo scostamento condiviso fra gli Spring Arm e lo zoom con la rotellina.
+- Il log di script consultato non riportava errori pertinenti. Non ripetuti il trascinamento con il tasto centrale, il cambio turno con traslazione attiva e la build pacchettizzata. PIE fermato.
+
+## 065 — 2026-11-26 — Lancio del sasso, pozione agli alleati e clic sul nemico
+
+Autore: Codex
+Tipo: Correzione
+Stato: Attuale
+
+### Richiesta e scelte
+
+Allineare il gesto al bersaglio, rendere il sasso molto più piccolo e usare una parabola che tenga conto della Forza. Riutilizzare temporaneamente il gesto di lancio per passare la pozione e rendere più preciso il clic d'attacco.
+
+### Modifiche
+
+- `BP_CombatUnit` compensa di 55° la direzione del gesto mentre riproduce la clip di lancio e ripristina la rotazione della mesh alla fine. L'orientamento dell'attore rimane verso il bersaglio.
+- `BP_CombatController` e `BP_CombatBolt` catturano la posizione della mano al rilascio. La pietra è circa un terzo della dimensione precedente in mano e in volo. Il volo dura 0,45 s, con un arco più teso al crescere del modificatore di Forza e più alto all'aumentare della distanza, entro 30–340 cm sopra la retta. L'esito si applica all'arrivo.
+- `UsePotion` usa la bevuta per sé e il gesto di lancio verso gli altri alleati. `ClickCommand` e `UpdatePreview` richiedono un riscontro diretto sul nemico. Rimosso il raggio di aggancio di 100 cm per gli attacchi ordinari.
+- Aggiornati `CombatPrototype.md` e `CONSTITUTION.md`.
+
+### Verifiche
+
+- Compilati con avvisi come errori e salvati controller, unità e proiettile. Riletti gli EventGraph e confrontati con lo stato iniziale. Le sole differenze riguardano gli eventi modificati.
+- In PIE, con posizioni e tiri di prova, osservati la posa di Ezio in viewport, la parabola del lancio di Dreyfus, le scale in mano e in volo e il danno di Ezio applicato dopo il volo. La pozione ha rialzato un alleato da 0 a 6 PF con il gesto di lancio. La mesh ha recuperato il suo orientamento iniziale al termine.
+- Anteprima provata direttamente sul nemico e sul terreno a 75 e 95 cm. Il comando sul terreno ha tentato di muovere l'unità, con destinazione rifiutata dalla navigazione nel punto provato. Il clic diretto è entrato nel ramo d'attacco e ha segnalato l'azione già spesa.
+- Log di script senza errori pertinenti. Non ripetuti in questa prova la bevuta su sé stessi, il lancio mancato e la build pacchettizzata. PIE fermato.
+
+## 066 — 2026-11-26 — Traiettorie visibili per raggi, salto, Palla di fuoco e sasso
+
+Autore: Codex
+Tipo: Correzione / Funzionalità
+Stato: Attuale
+
+### Richiesta e scelte
+
+Correggere la direzione dei raggi di Deflagrazione occulta, mostrare l'arco del salto anche fuori portata e aggiungere la linea di mira a Palla di fuoco. Rendere leggibile il volo del sasso e distinguere la condizione Prono dalla caduta a 0 PF.
+
+### Modifiche
+
+- `BP_CombatBolt` usa una traiettoria allineata al bersaglio per i proiettili magici. I raggi mancati terminano 40 cm prima del bersaglio lungo lo stesso asse orizzontale. La pietra lascia particelle luminose color ambra lungo la parabola esistente, con vita di 0,18 s.
+- `BP_CombatHUD` disegna l'intera parabola del salto verde se il salto è valido, rossa se è bloccato. L'anteprima di Palla di fuoco aggiunge al cerchio una linea fra l'incantatore e il centro selezionato.
+- `BP_CombatController.ApplyProne` porta i personaggi direttamente nella posa prona, con indicazione `PRONO`. La riproduzione della clip di caduta resta associata ai colpi che portano a 0 PF. Aggiornata la guida `CombatPrototype.md`.
+
+### Verifiche
+
+- Compilati con avvisi come errori e salvati proiettile, HUD e controller.
+- PIE con tiri e posizioni di prova: due raggi di Deflagrazione su bersagli distinti, entrambi con danno. Misurato anche un proiettile magico mancato sullo stesso asse e 40 cm più corto. Sul sasso rilevate particelle in volo e rimozione automatica a fine effetto.
+- Controllati i punti del salto a 1,6 m e oltre portata, e ispezionate in viewport la parabola rossa e l'anteprima di Palla di fuoco con cerchio e linea.
+- Su Nephilim, un colpo non letale ha lasciato 46 PF e restituito il controllo all'Animation Blueprint. Applicando Prono a 46 PF è stata impostata direttamente la posa a fine clip con `IsDefeated` falso. Non riprovati la caduta a 0 PF, il rialzarsi e una partita completa. Il log di script consultato non mostrava errori pertinenti. PIE fermato.
+
+## 067 — 2026-11-26 — Correzioni dei testi degli oggetti, verifiche in PIE e documentazione dell'inventario
+
+Autore: Claude Code
+Tipo: Correzione / Verifica / Documentazione
+Stato: Attuale
+
+### Richiesta e scelte
+
+Questa voce chiude la voce 063. Corregge i tre difetti noti elencati lì e completa le verifiche rimaste aperte. Documenta anche l'inventario nella guida e nella costituzione.
+
+Le correzioni ai testi sono state fatte e salvate prima delle voci 064–066 di Codex, ma vengono registrate solo ora. Prima di scrivere questa voce ho controllato che le modifiche di Codex non le avessero sovrascritte. `UsePotion` contiene sia le mie correzioni sia il passaggio con il gesto di lancio della voce 065.
+
+### Modifiche
+
+- **Testi in `BP_CombatController`:**
+  - `RollSpellAttack`: il bonus d'attacco si scrive `+ N` oppure `- N`, quindi non compare più "+ -1".
+  - `ItemClick`: il messaggio dell'alleato lontano è "l'alleato deve essere entro 1,5 m", con l'apostrofo.
+  - `UsePotion`: la nuova variabile locale `Gain` è la cura effettiva. Vale l'intera cura se l'alleato era a terra, altrimenti il minimo fra la cura e gli HP mancanti. Se `Gain` è minore della cura tirata, il registro aggiunge "(recuperati N, HP al massimo)". Il messaggio di stato riporta `Gain`.
+- **`CombatPrototype.md`:**
+  - nei comandi: la barra degli oggetti, la doppia pressione di Z e X e il tasto I;
+  - una nuova sezione "Inventario e oggetti in combattimento", con dati, controller, pozione, sasso, feedback e HUD;
+  - aggiornata la frase che diceva che non esisteva un inventario grafico.
+- **`CONSTITUTION.md`:** aggiunta la regola degli oggetti consumabili, cioè la pozione come azione bonus e il sasso al posto di un attacco con Forza.
+
+### Verifiche
+
+- **Controller:** compilato con gli avvisi trattati come errori e salvato prima delle voci di Codex. Ho riletto in DSL `UsePotion`, `ItemClick` e `RollSpellAttack` dopo le voci 064–066 e le correzioni sono presenti. In editor non risultavano pacchetti modificati e non salvati.
+- **PIE su `Lvl_CombatPrototype`, con interventi diretti di prova:**
+  - **Pozione su un alleato lontano:** compare il messaggio "Pozione di guarigione: l'alleato deve essere entro 1,5 m.".
+  - **Pozione bevuta da ferito:** con 3 danni di prova applicati a Dreyfus (37 → 34 HP) e Z premuto due volte, Dreyfus beve. Registro: "Dreyfus beve Pozione di guarigione 2d4+2: dadi 8 + 2 = +10 HP (recuperati 3, HP al massimo)". Stato: "Dreyfus +3 HP." Gli HP tornano a 37 su 37, le pozioni passano da 2 a 1 e l'azione bonus risulta spesa.
+  - **Sasso lanciato da Dreyfus:** dalla sua posizione iniziale tutti i nemici erano in copertura totale e il lancio è stato rifiutato correttamente.
+  - **Sasso lanciato da Occhio Torvo** su Guardia 1 a 6,5 m: l'anteprima mostra "Colpire 2% (svantaggio) | danno 1d4-1". Registro: "d20 con svantaggio (4, 12) 4 - 1 = 3 contro CA 17 - MANCATO". I sassi passano da 3 a 2.
+- **Verificato da Codex nella voce 065, non ripetuto qui:** la rianimazione con la pozione e un lancio a segno con il danno applicato.
+- **Non verificati:**
+  - la cura di un altro alleato ferito ma non a terra: è stata provata solo su sé stessi;
+  - un lancio a segno con modificatore negativo;
+  - una partita completa.
+- Durante la prova si sono susseguiti i turni automatici dei nemici, ma non ho controllato errori nel log di script. PIE è fermo.
