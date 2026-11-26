@@ -1949,3 +1949,149 @@ Le regole delle schede (voce 056) sono state adattate alle armi:
   - Postura dell'alabarda: tenuta con una mano sola, come le clip di attacco con la spada.
   - Anteprima del colpo senz'armi: probabilmente mostra "0d0+1", testo da sistemare con il sistema degli incantesimi.
   - La bacchetta non compare ancora in gioco: servirà lo slot focus mostrato durante il lancio, previsto con il sistema degli incantesimi.
+
+## 058 — 2026-11-26 — Nephilim Cavaliere runico: Potenza del gigante, Runa del fuoco e Runa della nuvola
+
+Autore: Claude Code
+Tipo: Funzionalità
+Stato: Attuale, tranne la Runa della nuvola, sostituita dalla Runa della pietra nella voce 059 (sostituisce le manovre da Maestro di battaglia della voce 049)
+
+### Richiesta e scelte
+
+Per l'utente Nephilim è un Cavaliere runico. Questa è la fase 2 del piano concordato nella voce 056, avviata dall'utente dopo il commit delle voci 056–057 ("fai il commit e vai con Nephilim").
+
+Le regole sono quelle di 5e (Tasha) al livello 5, perché Baldur's Gate 3 non ha questa sottoclasse. Rune conosciute: fuoco e nuvola, come previsto nella voce 056.
+
+- **Potenza del gigante:** azione bonus, 3 usi (competenza), durata 1 minuto, quindi 10 round. Dà taglia Grande, vantaggio a prove e TS di Forza e 1d6 extra una volta per turno. La portata resta 1,5 m, come in Baldur's Gate 3. La taglia Grande si vede ingrandendo il modello di 1,3 volte; la capsula non cambia.
+- **Runa del fuoco:** un uso per riposo breve, cioè uno per scontro. Per l'interfaccia riusa il meccanismo delle manovre: si prepara prima e si spende solo se il colpo va a segno. Effetti: +2d6 da fuoco e TS Forza contro CD 8 + competenza + Costituzione = 14; se fallisce, il bersaglio è trattenuto e ripete il TS alla fine di ogni suo turno.
+- **Runa della nuvola:** reazione automatica, come la Schivata prodigiosa di Ezio, perché il prototipo non ha finestre di reazione. Il nuovo bersaglio dev'essere un nemico diverso dall'attaccante che lo stesso tiro avrebbe colpito, così la runa non si spreca. Fra i candidati sceglie quello con meno HP. Non si applica agli alleati già a terra, il cui colpo è critico automatico solo contro di loro. La linea di vista non è controllata.
+- **Manovre rimosse:** Attacco sbilanciante e Attacco minaccioso spariscono con i dadi superiorità. La condizione spaventato resta nel codice ma non ha più fonti.
+
+### Modifiche
+
+- **`Data/S_CombatSheet`:**
+  - `SuperiorityDice`, `SuperiorityDie` e `ManeuverDC` rinominati in `GiantsMightUses`, `GiantsMightDie` e `RuneDC`;
+  - nuovi campi `FireRuneUses` e `CloudRuneUses`, con tooltip.
+- **`DT_CombatSheets`, riga Nephilim:** classe "Guerriero 5 (Cavaliere runico)", 3 usi, d6, CD 14, una runa del fuoco e una della nuvola. Gli altri hanno 0.
+- **`BP_CombatUnit`:** nuova funzione `SetGiantSize(Big)`, che porta la mesh a scala 1,3 o 1,0.
+- **`BP_CombatController`, variabili** (categoria RuneKnight):
+  - nuovi array `GiantsMightLeft`, `GiantsMightDie`, `GiantsMightEnd`, `GiantsMight`, `RuneDC`, `FireRuneLeft`, `CloudRuneLeft`, `Restrained` e `RestrainDC`;
+  - nuove variabili `RuneMode` e `GiantBonusUsed`;
+  - rimosse `SuperiorityLeft`, `SuperiorityDie`, `ManeuverDC` e `ManeuverMode`.
+- **`BP_CombatController`, funzioni nuove:**
+  - Potenza del gigante: `CanGiantsMight`, `UseGiantsMight`;
+  - Runa del fuoco: `ToggleFireRune`, `RuneOnHit`, `RuneLine`;
+  - Runa della nuvola: `CloudRedirect`;
+  - trattenuto: `IsRestrained`, `MoveSpeed`;
+  - Spinta: `ShoveChance`.
+- **`BP_CombatController`, funzioni rimosse:** `ToggleManeuver`, `ManeuverOnHit`, `ManeuverLine`.
+- **`BP_CombatController`, funzioni riscritte:**
+  - `SavingThrow`: vantaggio e svantaggio, con il testo "con vantaggio (a, b)";
+  - `ShoveOdds`: usa `ShoveChance`.
+- **`BP_CombatController`, funzioni modificate:**
+  - dati e turni: `LoadSheets`, `StartTurn`, `EndTurn`;
+  - attacchi: `TryAttack`, `TryRangedAttack`, `OpportunityAttack`;
+  - condizioni, anteprima e registro: `CondAdv`, `CondDis`, `ActionOdds`, `UnitTag`;
+  - movimento: `UseDash`;
+  - IA: `PlanAITurn`, `AIMovementBudget`, `AIShoveValue`;
+  - Spinta: `TryShove`, `ToggleJump`, `ToggleShove`;
+  - EventGraph: **B** chiama `UseGiantsMight`, **M** chiama `ToggleFireRune`.
+- **`BP_CombatHUD`:** in `DrawActionPanel` i pulsanti `SBILANCIARE` / `MINACCIARE` sono sostituiti da `POTENZA DEL GIGANTE [B] (n)` / `GIGANTE ATTIVO` e da `RUNA FUOCO [M] n NUVOLA n`. Nell'EventGraph i clic sui riquadri `GiantsMight` e `FireRune` chiamano le nuove funzioni.
+- `CombatPrototype.md` e `CONSTITUTION.md` aggiornati.
+
+### Verifiche
+
+- **Compilazione e salvataggio:**
+  - `BP_CombatUnit`, `BP_CombatController` e `BP_CombatHUD` compilati con avvisi come errori, anche dopo la rimozione delle vecchie funzioni e variabili, quindi senza riferimenti residui;
+  - salvati `S_CombatSheet`, `DT_CombatSheets` e i tre Blueprint; nessun pacchetto sporco.
+- **Rilettura DSL:** le funzioni riscritte, rilette dopo la scrittura, coincidono con il testo voluto, a parte la normalizzazione del DSL.
+- **PIE, turno di Nephilim:**
+  - le schede caricano 3 / d6 / CD 14 / 1 / 1;
+  - **B**: `GiantsMight` attiva, 2 usi rimasti, azione bonus spesa, mesh a 1,3; una seconda pressione risponde "gia attiva";
+  - anteprima della Spinta: "Atletica +7 contro +5, riesce al 74% (vantaggio: Potenza del gigante)", contro il 57% senza vantaggio;
+  - anteprima dell'attacco: "Potenza del gigante: +1d6 | Runa del fuoco: +2d6 fuoco, TS Forza CD 14, trattenuto al 50%";
+  - attacco con `ForcedD20` 10: "COLPITO | Danno 1 + 6 = 7 | Potenza del gigante +3 | Runa del fuoco +10 fuoco | Guardia 1: TS Forza 13 contro CD 14 - fallito: TRATTENUTO", con 20 HP tolti, `Restrained` vero, runa esaurita e barra "HP 38/58 TRATTENUTO";
+  - secondo attacco: con vantaggio (bersaglio trattenuto) e senza il d6 del gigante (già usato nel turno).
+- **PIE, turni delle guardie** (`ForcedD20` 15):
+  - la guardia trattenuta inizia con `Remaining` e `TurnSpeed` a 0;
+  - attacca con svantaggio;
+  - al primo colpo su Nephilim scatta la Runa della nuvola: il colpo passa a Guardia 2 (CA 17), con reazione e uso spesi;
+  - a fine turno supera il TS (18 contro CD 14) e si libera.
+- **PIE, partita libera senza dadi forzati:** la Runa della nuvola è scattata da sola. Un colpo da 16 su Occhio Torvo non è stato deviato, perché nessuna guardia ha CA 16 o meno; quello successivo da 17 è passato a Guardia 1 (CA 17).
+- **Immagini:**
+  - Nephilim ingrandito risulta più alto di Zestial accanto;
+  - nel pannello `GIGANTE ATTIVO` e la runa preparata sono in oro;
+  - l'etichetta della runa sbordava, è stata accorciata e ricontrollata.
+- **Log e PIE:** nessun `Blueprint Runtime Error` o `Accessed None` nel log. PIE è fermo.
+- **Non verificati:**
+  - Fine di Potenza del gigante dopo 10 round, scritta in `StartTurn`: nessuna prova è durata tanto.
+  - Prono e trattenuto insieme.
+  - Spinta di una guardia contro Nephilim gigante, con il dado di difesa tirato due volte.
+  - Deviazione di un tiro a distanza delle guardie: il dardo viene indirizzato al nuovo bersaglio, ma non l'ho visto in gioco.
+- **Limite noto:** il titolo del pannello "Nephilim - Guerriero 5 (Cavaliere runico)" tocca il primo pulsante. È un problema di impaginazione dei nomi di classe lunghi, presente anche per Zestial dalla voce 056, non corretto qui.
+
+## 059 — 2026-11-26 — Runa della pietra al posto della nuvola; urlo di trasformazione per Potenza del gigante
+
+Autore: Claude Code
+Tipo: Correzione / Funzionalità
+Stato: Attuale (sostituisce la Runa della nuvola della voce 058)
+
+### Richiesta e scelte
+
+L'utente ha precisato che Nephilim conosce la Runa della pietra, non quella della nuvola: la voce 058 l'aveva presa per errore dal piano. Ha anche chiesto un'animazione di urlo prima di diventare gigante, dicendo di averla già fornita.
+
+Fra le clip importate di Nephilim l'unica adatta è `A_Nephilim_Skill_01`, dalla sorgente Meshy `..._Skill_01.fbx`: testa all'indietro, braccia aperte, gambe larghe. Nessun file si chiama "scream" o "roar".
+
+**Runa della pietra** (5e, Tasha):
+- reazione quando una creatura visibile termina il turno entro 9 m;
+- TS Saggezza contro la CD delle rune (14), o la creatura è affascinata per 1 minuto: velocità 0 e incapacitata;
+- ripete il TS alla fine di ogni suo turno.
+
+Scelte per il prototipo:
+- la reazione è automatica, come le altre del prototipo, e colpisce il primo nemico che termina il turno in raggio;
+- la linea di vista non è controllata, come per la vecchia Runa della nuvola;
+- "incapacitato" significa che il turno passa senza azioni e senza reazioni, attacchi di opportunità compresi.
+
+### Modifiche
+
+- **`S_CombatSheet`:** `CloudRuneUses` diventa `StoneRuneUses`. Il valore di Nephilim (1) è conservato.
+- **`BP_CombatUnit`:**
+  - nuove variabili `GiantAnim` (AnimSequence), `GiantScale` e `GiantScaleTarget`;
+  - `SetGiantSize` ora imposta solo la scala obiettivo;
+  - nuovo evento `ReceiveTick`, che porta la scala della mesh verso l'obiettivo a 0,6 al secondo;
+  - nuovo evento `PlayGiantTransform`: riproduce `GiantAnim` a velocità 0,8, dopo 0,35 s avvia la crescita, a fine clip torna all'Animation Blueprint (o alla posa prona);
+  - `BeginPlay` inizializza la scala a 1.
+- **`BP_CombatUnit_Nephilim`:** `GiantAnim = A_Nephilim_Skill_01`.
+- **`BP_CombatController`:**
+  - **nuovi elementi:** array `StoneRuneLeft`, `Charmed` e `CharmDC`; funzioni `IsCharmed` e `StoneRuneCheck`;
+  - **rimossi:** `CloudRuneLeft` e `CloudRedirect`;
+  - **funzioni modificate:**
+    - `TryAttack`, `TryRangedAttack` e `OpportunityAttack` tornano a passare il bersaglio originale a `ResolveAttack`;
+    - `UseGiantsMight` ferma il movimento, imposta `FeedbackTime` 1,4 e chiama `PlayGiantTransform`;
+    - `EndTurn` fa il TS di Saggezza dell'affascinato, oppure chiama `StoneRuneCheck`;
+    - `StartTurn` toglie all'affascinato azione, azione bonus, attacchi e reazione, e non lo fa rialzare se è prono;
+    - `MoveSpeed`, `CanOpportunityReact`, `UnitTag` (`AFFASCINATO`) e `LoadSheets`.
+- **`BP_CombatHUD`:** il pulsante diventa `RUNA FUOCO [M] n PIETRA n`.
+- `CombatPrototype.md` e `CONSTITUTION.md` aggiornati. Nella voce 058 lo stato segnala la sostituzione della Runa della nuvola.
+
+### Verifiche
+
+- **Compilazione e salvataggio:**
+  - `BP_CombatUnit`, `BP_CombatUnit_Nephilim`, `BP_CombatController` e `BP_CombatHUD` compilati con avvisi come errori, anche dopo la rimozione di `CloudRedirect` e `CloudRuneLeft`;
+  - nella rilettura non restano riferimenti a `Cloud` né a `_newtarget`;
+  - salvati i Blueprint, `S_CombatSheet` e `DT_CombatSheets`; nessun pacchetto sporco.
+- **EventGraph di `BP_CombatUnit`:** la modifica ha ricostruito il grafo. Riletto, contiene gli eventi precedenti invariati, con BeginPlay modificato come voluto, più `ReceiveTick` e `PlayGiantTransform`.
+- **Urlo in PIE:**
+  - fotogrammi statici della clip, poi una ripresa durante la trasformazione: l'urlo si vede;
+  - scala campionata ogni 0,15 s: 1,0 fino a 0,3 s, poi 1,039 → 1,123 → 1,207 → 1,291 → 1,3 a 1,0 s;
+  - `FeedbackTime` torna a 0 a 1,4 s e la mesh torna all'Animation Blueprint.
+- **Runa della pietra in PIE**, in due partite senza dadi forzati:
+  - è scattata da sola alla fine del turno di una guardia vicina; TS Saggezza 5 contro 14, fallito: AFFASCINATO;
+  - nel turno successivo la guardia ha avuto "e in stupore: turno perso", senza movimenti né attacchi;
+  - a fine turno ha superato il TS (19) e si è ripresa; il round dopo ha attaccato normalmente.
+- **Registro:** il messaggio della runa compariva due volte, perché il registro trascrive già il riquadro dei tiri. Ho tolto la chiamata `AddLog` esplicita e ricontrollato: ora compare una sola volta.
+- **Log e PIE:** nessun `Blueprint Runtime Error` o `Accessed None` nel log. PIE è fermo.
+- **Non verificati:**
+  - Tentativo di un attacco di opportunità da parte di una guardia affascinata: il blocco è in `CanOpportunityReact`, ma non è stato provocato in prova.
+  - Fine di Potenza del gigante dopo 10 round, che ora riduce gradualmente il modello.
+  - Gli altri punti non verificati della voce 058 restano tali.
