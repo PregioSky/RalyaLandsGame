@@ -2484,3 +2484,574 @@ Le correzioni ai testi sono state fatte e salvate prima delle voci 064–066 di 
   - un lancio a segno con modificatore negativo;
   - una partita completa.
 - Durante la prova si sono susseguiti i turni automatici dei nemici, ma non ho controllato errori nel log di script. PIE è fermo.
+
+## 068 — 2026-11-27 — Esplorazione con gruppo di cinque, ingaggio a vista e ritorno dopo lo scontro
+
+Autore: Claude Code
+Tipo: Funzionalità
+Stato: Attuale
+
+### Richiesta e scelte
+
+L'utente ha chiesto di preparare l'esplorazione in stile Baldur's Gate 3. A differenza di BG3 il gruppo ha cinque personaggi, cioè i nostri eroi.
+
+Questa voce realizza il primo traguardo proposto all'utente: camminare in gruppo, farsi vedere, combattere e tornare a esplorare. Riposo, interazioni, sorpresa e Furtività in esplorazione restano per le voci successive.
+
+L'arena di solo combattimento rimane com'era. L'esplorazione ha una mappa propria e un controller figlio, e la disposizione delle unità è stata spostata dai grafi ai dati del controller.
+
+Prima di iniziare è stato fatto il commit `4a981a3` delle voci 062–067, su richiesta dell'utente.
+
+### Modifiche
+
+- **`BP_CombatController`, disposizione da dati:**
+  - nuovi array `SpawnClassPaths`, `SpawnLocs`, `SpawnYaws`, `SpawnNames`, `SpawnRows` e `SpawnGroups`, più `SpawnAllies` e `StartExploring`;
+  - `BeginPlay` crea le unità da questi array (classe caricata da percorso), e `LoadSheets` legge le righe da `SpawnRows`;
+  - i valori predefiniti riproducono l'arena.
+- **`BP_CombatController`, modalità esplorazione.** Nuove variabili `Exploring`, `Leader`, `Engaged`, `Group`, `FollowClock` e `ReturnClock`. Nuove funzioni:
+  - `StartExploration`;
+  - `SetLeader`, che possiede il personaggio guidato e assegna un `AIController` agli altri;
+  - `UpdateFollowers`, la formazione su due file;
+  - `CheckEngage`, il controllo della vista dei nemici;
+  - `StartCombat`;
+  - `ExploreTick`, `ExploreClick`, `EndCombat` e `UpdateCombatEnd`.
+  - Il Tick esegue l'esplorazione al posto del ciclo di combattimento. I tasti F1–F5 cambiano il personaggio guidato.
+- **`BP_CombatController`, adattamenti allo scontro parziale:**
+  - `RollInitiative` ordina solo le unità ingaggiate;
+  - `EndTurn` cicla sulla lunghezza di `TurnOrder` ed è inattivo in esplorazione;
+  - `TeamDefeated` conta solo i nemici ingaggiati;
+  - `CanAct` è falso in esplorazione;
+  - `ClickCommand` passa a `ExploreClick`;
+  - `AIShoveValue` ignora i nemici non ingaggiati;
+  - `StartCombat` registra l'iniziativa prima del primo turno;
+  - nella mappa di esplorazione il messaggio di vittoria dice "scontro vinto, si torna all'esplorazione".
+- **`BP_CombatHUD`:**
+  - nuova `DrawPartyBar`: ritratti F1–F5 con HP, personaggio guidato in oro, stato e clic per cambiare personaggio;
+  - in esplorazione si disegnano solo party bar, registro, inventario e coni;
+  - `IsPointOverUI` considera solo party bar e inventario;
+  - la barra dell'iniziativa e la sua larghezza usano la lunghezza di `TurnOrder`, non il numero di unità.
+- **Nuovi asset:**
+  - `BP_ExploreController`, figlio con 5 eroi, Guardie 1–2 (gruppo 1), Guardie 3–4 e Fanatico (gruppo 2);
+  - `BP_ExploreGameMode`, duplicato di `BP_CombatGameMode` con quel controller;
+  - `Lvl_Exploration`, livello non partizionato di circa 90 × 32 m in tre zone separate da tramezzi alti 3 m con varchi, con coperture di prototipo e NavMesh.
+- **Documenti:** `CombatPrototype.md` (nuova sezione Esplorazione, avvio e tabella asset) e `CONSTITUTION.md` (mappa di esplorazione, regola dell'esplorazione con cinque personaggi, eccezione RVO per i seguaci).
+
+### Verifiche
+
+- **Compilazione:** controller, HUD, controller figlio e GameMode compilati con gli avvisi trattati come errori, poi salvati insieme al livello. Dopo la ricostruzione completa l'EventGraph del controller ha 44 eventi, i 39 precedenti più 5 tasti, e il diff conferma che sono cambiati solo Tick, `BeginPlay` e i nuovi tasti.
+- **PIE su `Lvl_CombatPrototype`, regressione:**
+  - con la disposizione letta dai dati risultano identici classi, posizioni, orientamenti, nomi, HP e iniziativa delle 9 unità;
+  - provati due round di turni, compresi quelli dell'IA;
+  - la vittoria forzata resta definitiva e non porta all'esplorazione.
+- **PIE su `Lvl_Exploration`, con ordini e danni di prova applicati da script:**
+  - **Avvio:** si parte in esplorazione con Ezio guidato e quattro `AIController` sui seguaci.
+  - **Movimento:** dopo uno spostamento il gruppo segue in formazione; immagine ispezionata, con party bar leggibile.
+  - **Cambio di personaggio:** passando a Zestial il controller del giocatore lo possiede ed Ezio riceve un `AIController`.
+  - **Ingaggio a vista:** attraversando il varco, "Guardia 2 vede Zestial" (in un'altra prova "vede Ezio"). Sono ingaggiati 5 alleati più Guardie 1–2, e l'ordine dei turni ha 7 unità. Il gruppo 2 resta fuori.
+  - **Barra dell'iniziativa:** prima mostrava 3 riquadri "Ezio" in più. È stata corretta e riverificata nell'immagine.
+  - **Ritorno all'esplorazione:** con Nephilim a terra e le due guardie sconfitte, dopo circa 3 s il gioco torna all'esplorazione. Nephilim è a 1/49 HP e in piedi, `Engaged` è azzerato e i seguaci hanno di nuovo i controller IA; immagine ispezionata.
+  - **Ingaggio con il clic:** cliccando su Guardia 3 parte lo scontro con il solo gruppo 2, cioè 5 alleati più Guardie 3–4 e Fanatico.
+- **Log:** gli unici avvisi di script erano gli accessi fuori indice a `TurnOrder` della barra dell'iniziativa nella prima prova, poi corretti. Nelle prove successive non ci sono nuovi avvisi né errori di esecuzione.
+- **Non verificati:**
+  - uno scontro intero giocato in esplorazione, con l'IA delle guardie che si avvicina dal punto d'ingaggio;
+  - la sconfitta in esplorazione;
+  - il cambio di personaggio con il clic sul ritratto e con F1–F5 da tastiera, provato solo via `SetLeader`;
+  - la formazione lungo i varchi stretti e contro i muri;
+  - i seguaci di velocità diverse: Ezio a 290 cm/s può restare indietro;
+  - il comportamento dei gruppi non ingaggiati se lo scontro si sposta vicino a loro;
+  - la build pacchettizzata.
+- PIE è fermo.
+
+## 069 — 2026-11-27 — Giro dei turni corretto, furtività del gruppo, sorpresa e camminata accucciata
+
+Autore: Claude Code
+Tipo: Correzione / Funzionalità
+Stato: In parte sostituito da 071 (prova di Furtività e clip accucciate) e 072 (inizio nascosto)
+
+### Richiesta e scelte
+
+L'utente ha segnalato che, dopo il primo giro di iniziativa in esplorazione, Ezio (primo nell'ordine) giocava tre turni invece di uno. Ha chiesto di correggere il problema e poi di proseguire in autonomia con ciò che manca, citando la sorpresa, l'interazione con gli oggetti e la camminata accucciata per i personaggi nascosti.
+
+- **Causa del bug:** `EndTurn` chiudeva il giro quando `TurnPos` raggiungeva `UnitCount` (10 unità), ma dalla voce 068 `TurnOrder` contiene solo le unità ingaggiate (7). Le posizioni 7, 8 e 9 leggevano fuori dall'array, che restituisce 0, cioè Ezio. Nella voce 068 erano state corrette la barra dell'iniziativa e `RollInitiative`, non i due confronti di `EndTurn`.
+- **Furtività in esplorazione:** si attiva con N, lo stesso tasto di Nascondersi in combattimento. Una prova per alleato contro la Percezione passiva di ciascun nemico, come per Nascondersi. Regola della casa: entro 3 m chi è in vista viene sempre notato, in modo che avvicinarsi di fronte non resti impunito.
+- **Sorpresa come in 5e:** solo se lo scontro parte dal giocatore e solo per i nemici che non hanno notato nessuno. Se lo scontro parte da un nemico, nessuno è sorpreso.
+- **Inizio nascosto:** gli alleati in furtività partono nascosti solo se fuori vista. La regola di Nascondersi del prototipo richiede di non essere visti, e `RevealCheck` scoprirebbe subito chi è nel cono.
+- **Clip accucciate:** si usano quelle già importate di ciascun eroe. Ezio ha solo clip laterali: si usa quella con l'arma, ruotata di 90°.
+
+### Modifiche
+
+- **`BP_CombatController`:**
+  - `EndTurn`: entrambi i controlli di fine giro usano la lunghezza di `TurnOrder`;
+  - nuove variabili `PartySneak`, `Ambush`, `SneakRoll[]`, `Surprised[]`, dimensionate in `LoadSheets`;
+  - nuove funzioni `ToggleSneak` (prove, banner, stato), `Detects` (vista più furtività) e `UpdateSneak`, che imposta `Sneaking` sulle unità e, in esplorazione, 170 cm/s agli alleati in furtività;
+  - `CheckEngage` usa `Detects`;
+  - `ExploreClick` imposta `Ambush` prima di `StartCombat`;
+  - `StartCombat` tira l'iniziativa, poi assegna sorpresa (con "SORPRESO", reazione tolta e registro) e occultamento iniziale (con "NASCOSTO"), infine spegne furtività e `Ambush`;
+  - `MoveSpeed` è 0 per i sorpresi;
+  - `StartTurn` toglie azione e azione bonus al sorpreso e lo annuncia;
+  - `EndTurn` toglie la sorpresa e restituisce la reazione;
+  - `RevealCheck` ed `ExploreTick` chiamano `UpdateSneak`;
+  - il tasto N chiama anche `ToggleSneak`, che fuori dall'esplorazione non fa nulla.
+- **`BP_CombatUnit`:**
+  - variabili `CrouchAnim` (aggiunta con l'API Python dell'editor, perché lo strumento `AddVariable` non accetta riferimenti a oggetti), `CrouchYaw`, `CrouchRate`, `Sneaking`, `CrouchPlaying` e `CrouchBaseYaw`;
+  - funzioni `UpdateCrouch`, chiamata dal Tick, e `CrouchStep`.
+- **Figli `BP_CombatUnit_<Nome>`:** `CrouchAnim`, `CrouchYaw` (Ezio 90) e `CrouchRate` 150 per i cinque eroi.
+- **`Lvl_Exploration`:** NavMesh ricostruito e salvato nel livello. Durante la diagnosi del movimento fermo è emerso che, all'avvio di PIE, il NavMesh dinamico impiega qualche secondo a ricostruirsi; le prove precedenti erano partite troppo presto. Non si trattava di un difetto del livello.
+- **Documenti:** `CombatPrototype.md` (comandi, sottosezione "Furtività e sorpresa", camminata accucciata in Nascondersi) e `CONSTITUTION.md` (regola della furtività e della sorpresa).
+
+### Verifiche
+
+- **Compilazione:** `BP_CombatController`, `BP_ExploreController` e `BP_CombatUnit` compilati con gli avvisi trattati come errori e salvati, insieme ai cinque figli delle unità. Il diff dell'EventGraph del controller mostra solo l'aggiunta a N, con 44 eventi; l'EventGraph dell'unità ha 9 eventi e una chiamata a `UpdateCrouch`.
+- **PIE su `Lvl_Exploration`, giro dei turni:** con 7 partecipanti la sequenza registrata è 0, 1, 6, 4, 3, 5, 2 nel round 1, la stessa nel round 2, poi 0 e 1 nel round 3. Ezio non si ripete più.
+- **PIE, furtività:**
+  - con `ForcedD20` 20 il banner mostra le prove (Ezio 30, gli altri 20–22);
+  - i cinque eroi hanno `Sneaking` e `CrouchPlaying` veri e velocità massima 170;
+  - immagini ispezionate da lontano e da vicino: tutti camminano accucciati, Ezio con la clip laterale ruotata.
+- **PIE, sorpresa in vista:**
+  - con furtività riuscita a 11 m dalle guardie e clic su Guardia 1, entrambe le guardie sono sorprese e perdono il turno; il turno passa da solo;
+  - nel round 2 Guardia 1 agisce normalmente (Scatto) e la Runa della pietra di Nephilim reagisce;
+  - le reazioni tornano disponibili.
+- **PIE, sorpresa fuori vista:** dietro il tramezzo, guardie sorprese e cinque alleati che iniziano nascosti. L'immagine mostra "NASCOSTO", i tag nella barra dell'iniziativa e le pose accucciate in combattimento.
+- **Correzioni durante le prove:**
+  - il cast senza rami bloccava l'esecuzione;
+  - il confronto con l'enum della modalità d'animazione non funzionava;
+  - un ramo annullava la clip appena avviata;
+  - `RollInitiative` azzerava `Hidden`.
+- **Log:** nessun errore di esecuzione dei Blueprint trovato nel log dell'editor.
+- **Non verificati:**
+  - il ritorno all'Animation Blueprint quando un alleato viene scoperto in combattimento, verificato solo nel codice;
+  - la camminata accucciata durante attacchi e reazioni;
+  - la furtività fallita, cioè notati oltre 3 m con prova bassa;
+  - la regola dei 3 m;
+  - l'aspetto della clip laterale di Ezio in movimento prolungato;
+  - le clip "con torcia" di Nephilim e Occhio Torvo, che tengono un braccio alzato anche senza torcia.
+
+## 070 — 2026-11-27 — Forzieri, cancelli e riposo breve e lungo in esplorazione
+
+Autore: Claude Code
+Tipo: Funzionalità
+Stato: In parte sostituito da 071 (clic su oggetti chiusi)
+
+### Richiesta e scelte
+
+Questa voce prosegue la richiesta della voce 069 di aggiungere ciò che manca, interazione con gli oggetti compresa.
+
+- **Interazione:** in stile Baldur's Gate 3 si clicca l'oggetto e il personaggio guidato va a usarlo.
+- **Serrature:** si forzano con l'Atletica del personaggio guidato. Le schede non hanno arnesi da scasso, quindi Ezio non ha ancora un vantaggio specifico.
+- **Cancello:** sprofonda invece di ruotare, così basta un componente e il NavMesh dinamico si aggiorna togliendo la collisione.
+- **Riposo come in BG3:**
+  - due riposi brevi per ogni riposo lungo, con metà degli HP, perché le schede non hanno dadi vita;
+  - capacità da riposo breve secondo 5e: Recuperare energie, Azione impetuosa, rune del Cavaliere runico, slot del patto del warlock;
+  - Potenza del gigante e gli altri slot tornano solo con il riposo lungo.
+  - Non ci sono provviste.
+- **Oggetti di prototipo:** sono cubi colorati (`BasicShapeMaterial`), da sostituire con modelli veri più avanti.
+
+### Modifiche
+
+- **Nuovi asset in `/Game/CombatPrototype/Interactables/`:**
+  - `BP_Interactable`: Actor con `Base` e `Lid`, creati con l'API Python dell'editor perché il toolset Blueprint non aggiunge componenti. Variabili per istanza `Kind`, `Label`, `Loot` e `LockDC`; `Opened` e lo stato dell'animazione nel Tick; evento `Open`; construction script per il cancello;
+  - `MI_Chest`, `MI_ChestTrim` e `MI_Gate`.
+- **`BP_CombatController`:**
+  - funzioni `ClickObject`, `UseObject`, `ShortRest` e `LongRest`;
+  - variabili `PendingObj` (riferimento ad Actor, aggiunta via Python), `PendingUse`, `ShortRests` e gli array `SlotsMax`, `SecondWindMax`, `ActionSurgeMax`, `GiantsMightMax`, `FireRuneMax`, `StoneRuneMax`, riempiti in `LoadSheets`, che riporta anche `ShortRests` a 2;
+  - `ExploreClick` riconosce gli oggetti con `ClassIsChildOf`, senza un cast che fallirebbe sugli altri attori, e un clic sul terreno annulla l'uso in sospeso;
+  - `ExploreTick` usa l'oggetto all'arrivo;
+  - il tasto R chiama anche `ShortRest` e il nuovo evento P chiama `LongRest`; fuori dall'esplorazione non fanno nulla.
+- **`BP_CombatHUD` / `DrawPartyBar`:** riquadro sinistro più largo, con i comandi (N, R e P) e i riposi brevi rimasti. Il titolo indica la furtività.
+- **`Lvl_Exploration`:** "Cassa chiusa" (CD 12), "Forziere delle guardie" e "Cancello" nel varco nord del secondo tramezzo, nella cartella `Exploration/Interactables`. NavMesh ricostruito e livello salvato.
+- **Documenti:** `CombatPrototype.md` (comandi, "Oggetti interattivi", "Riposo") e `CONSTITUTION.md` (regola di oggetti e riposo).
+
+### Verifiche
+
+- **Compilazione:** controller, controller figlio, HUD e `BP_Interactable` compilati con gli avvisi trattati come errori e salvati. L'EventGraph del controller passa da 44 a 45 eventi; il diff mostra solo R e P.
+- **PIE su `Lvl_Exploration`, cassa:**
+  - con il clic Ezio raggiunge la cassa;
+  - con `ForcedD20` 1 la prova fallisce ("Atletica d20 1 = 1 contro CD 12 - fallito") e la cassa resta chiusa;
+  - con 20 riesce: Pozione e Sasso di Ezio passano da 2/3 a 3/4 e il registro elenca il bottino;
+  - immagine ispezionata: coperchio aperto sulla cerniera posteriore.
+- **Prima prova fallita della cassa:**
+  - era stata piazzata su un blocco esistente, a (3; 9 m);
+  - il coperchio, figlio della base, ne ereditava la scala;
+  - le modifiche dei componenti per istanza del cancello non venivano conservate.
+  - Correzioni: il coperchio è stato agganciato alla radice, il construction script configura il cancello e la cassa è stata spostata a (6; −10 m). Seconda prova riuscita.
+- **PIE, riposo:**
+  - Nephilim portato a 10 HP: il riposo breve lo riporta a 35/49;
+  - il terzo riposo breve è rifiutato;
+  - il riposo lungo dà 49/49, rimette gli slot di Dreyfus (3/3/1 → 4/3/2) e riporta i riposi brevi a 2;
+  - lo slot di 3° livello speso da Occhio Torvo torna con il riposo breve (1 → 2).
+- **PIE, cancello:**
+  - con il gruppo portato dietro le guardie, il percorso oltre il varco è parziale;
+  - dopo il clic, "Cancello aperto: il passaggio e libero." e il percorso diventa completo;
+  - Ezio attraversa il varco e Guardia 4 lo vede, avviando lo scontro con il gruppo 2;
+  - immagine ispezionata.
+- **Regressione su `Lvl_CombatPrototype`:** 12 turni con 9 unità, giro completo e nessuna sorpresa assegnata. Il log dell'editor, dal punto della prova, non contiene errori né accessi fuori indice.
+- **Ritocchi successivi alle prove:** testo dell'Atletica con il bonus esplicito, registro del riposo breve accorciato, colori dei forzieri più scuri. Sono stati compilati ma non riverificati nell'immagine.
+- **Non verificati:**
+  - il clic reale del mouse sugli oggetti, simulato con `ClickObject` e `ExploreClick`;
+  - l'uso in sospeso annullato da un clic sul terreno;
+  - l'aspetto del cancello prima dell'apertura;
+  - forzieri e cancelli durante uno scontro, quando il clic segue le regole di combattimento e gli oggetti non sono utilizzabili;
+  - il riposo durante la furtività.
+- PIE è fermo.
+
+## 071 — 2026-11-27 — Camminata accucciata sul posto, coni in furtività, prova all'ingresso nel cono, menu degli oggetti
+
+Autore: Claude Code
+Tipo: Correzione / Funzionalità
+Stato: Attuale
+
+### Richiesta e scelte
+
+L'utente ha segnalato quattro problemi, risolti in questa voce.
+
+- **Camminata accucciata:** non era orientata nella direzione giusta e aveva il movimento relativo: a intervalli il personaggio sembrava tornare indietro per ripartire.
+  - Causa verificata leggendo le ossa: le clip di Nephilim, Occhio Torvo ed Ezio non erano sul posto. Il bacino avanzava di circa 1,5 m per ciclo e al ricominciare tornava all'origine. Quella di Ezio era anche una camminata laterale ruotata di 90°.
+  - Ezio non ha una camminata accucciata in avanti. Gli scheletri Meshy hanno però le stesse ossa e, confrontando la stessa clip Idle su Ezio e Zestial, le stesse rotazioni locali. Per questo la clip in avanti e sul posto di Zestial è stata trasferita a Ezio, Nephilim e Occhio Torvo copiando le rotazioni e scalando il bacino. La clip "con torcia" teneva comunque un braccio alzato.
+- **Coni visivi:** in furtività si devono vedere i coni, altrimenti non si sa dove muoversi. Il disegno dei coni del combattimento ora vale anche in esplorazione quando la furtività è attiva.
+- **Prova di Furtività:** l'utente chiedeva di verificare se entrando nel cono si tira Furtività contro Percezione. Nella voce 069 non era così: si tirava una sola volta premendo N. Ora la prova si tira entrando nel cono di ciascun nemico e si ripete a ogni nuovo ingresso, come in BG3.
+- **Oggetti:** il clic deve essere sempre un tentativo di apertura, con un diniego se l'oggetto è chiuso, e il tasto destro deve aprire un menu con lo scasso.
+  - Il menu offre anche Forza (Atletica), cioè il comportamento precedente del clic.
+  - Il bonus agli arnesi da scasso è ricavato dal TS di Destrezza perché le schede non hanno un campo apposito; con le classi attuali coincide. Non è richiesto l'oggetto arnesi da scasso.
+
+### Modifiche
+
+- **Nuove animazioni** in `/Game/Characters/<Nome>/Animations/`, generate con l'API dell'editor e salvate:
+  - `A_Ezio_Cautious_Crouch_Walk_Forward_inplace`, `A_Nephilim_Cautious_Crouch_Walk_Forward_inplace` e `A_OcchioTorvo_Cautious_Crouch_Walk_Forward_inplace`;
+  - 33 fotogrammi a 30 fps, rotazioni da `A_Zestial_Cautious_Crouch_Walk_Forward_inplace`;
+  - bacino scalato con il rapporto fra le altezze del bacino nelle rispettive clip `Walking`;
+  - ossa in più di Occhio Torvo ferme sulla posa della sua camminata.
+- **`BP_CombatUnit_<Nome>`:** `CrouchAnim` sulla clip in avanti per tutti e cinque, `CrouchYaw` 0, `CrouchRate` Ezio 78, Nephilim 165, Zestial 163, Dreyfus 160, Occhio Torvo 147. Le vecchie clip non sono state cancellate.
+- **`BP_CombatUnit` / `CrouchStep`:** il limite della velocità di riproduzione passa da 1,8 a 2,5, perché Ezio, più piccolo, a 170 cm/s la riproduce a circa 2,2.
+- **`BP_CombatController`, furtività:**
+  - `Detects` riscritta e nuova `SneakCheck`, per la prova all'ingresso nel cono;
+  - nuova `KnowsOf`, la stessa valutazione senza tiro, usata da `StartCombat` per la sorpresa. Nella prima prova `StartCombat` usava `Detects` e faceva tirare tutte le coppie al momento dell'avvio;
+  - `SeesParty` serve all'HUD;
+  - `ToggleSneak` non tira più e prepara `SneakPass`;
+  - `SneakRoll` non è più usata da nessun grafo; la variabile è rimasta nel Blueprint e `LoadSheets` non la dimensiona più.
+- **`BP_CombatController`, oggetti:**
+  - `UseObject` e `ClickObject` hanno il parametro `Mode`: 0 apri, 1 scassina, 2 forza;
+  - nuove `ToolsBonus`, `ObjectMenu`, `OpenMenuFor` e `ObjectAction`;
+  - variabili `PendingMode`, `MenuOpen`, `MenuObj` (riferimento ad Actor, aggiunta via Python), `MenuX` e `MenuY`;
+  - `ExploreClick` passa il modo 0 e chiude il menu sui clic fuori dall'HUD; `ExploreTick` passa `PendingMode`;
+  - l'evento del tasto destro chiama `ObjectMenu` in esplorazione e `CancelSpell` altrimenti. L'EventGraph resta di 45 eventi e il diff mostra solo questo ramo.
+- **`BP_CombatHUD`:**
+  - nuova `DrawObjectMenu`, chiamata in esplorazione, con le variabili `MenuBX`, `MenuBY`, `MenuBW` e `MenuBH`;
+  - `IsPointOverUI` include il menu;
+  - `ReceiveHitBoxClick` gestisce `ObjOpen`, `ObjPick` e `ObjForce`;
+  - `DrawVisionCones` disegna i coni anche in esplorazione con la furtività attiva, rossi se il nemico ha in vista un alleato.
+- **Documenti:** `CombatPrototype.md` (camminata accucciata, furtività, oggetti, comandi) e `CONSTITUTION.md` (regole di furtività e oggetti). Le voci 069 e 070 sono segnate come in parte sostituite.
+
+### Verifiche
+
+- **Compilazione:** controller, controller figlio, HUD, `BP_CombatUnit` e i cinque figli compilati con gli avvisi trattati come errori e salvati. Alla fine non restano pacchetti da salvare.
+- **Durante il lavoro l'editor si è chiuso per memoria esaurita** (43 GB virtuali dopo la lunga sessione), mentre leggeva tutti i grafi del controller. Le animazioni erano già salvate; l'editor è stato riavviato e le modifiche successive sono state applicate dopo il riavvio. Al primo PIE dopo il riavvio il NavMesh non si è costruito e nessuno si muoveva; al secondo avvio funzionava.
+- **PIE su `Lvl_Exploration`, camminata accucciata:**
+  - durante la marcia in furtività la distanza del bacino di Ezio lungo la direzione di marcia oscilla fra 5,5 e 10,8 cm, con il periodo del passo e senza salti all'indietro; per Nephilim fra 11,7 e 22,7 cm;
+  - velocità di riproduzione di Ezio 2,18;
+  - immagini ispezionate: personaggi accucciati e rivolti nella direzione di marcia.
+- **PIE, coni:** con la furtività attiva i coni gialli delle guardie compaiono e sono tagliati dai muri; immagine ispezionata.
+- **PIE, prova nel cono:**
+  - con `ForcedD20` 20 il gruppo entra nei coni delle guardie 1 e 2: dieci coppie con esito "non visto", registro del tipo "Nephilim nel cono di Guardia 2: Furtivita d20 20 + 1 = 21 contro Percezione passiva 12 - non visto", e nessuno scontro;
+  - con `ForcedD20` 1, dopo aver riattivato la furtività, i tiri falliscono e parte lo scontro ("Guardia 1 vede Ezio").
+  - Il fallimento è stato provato prima dell'introduzione di `KnowsOf`, che non è stato riprovato in PIE.
+- **PIE, cassa chiusa:**
+  - il clic sinistro porta Ezio alla cassa e mostra "Cassa chiusa: chiuso a chiave…", con la riga nel registro; la cassa resta chiusa;
+  - il menu (`OpenMenuFor`) mostra Apri, "Scassina (arnesi da scasso) d20 +7 contro CD 12: 80%" e "Forza (Atletica) d20 +0 contro CD 12: 45%"; immagine ispezionata;
+  - Forza con 1: "Atletica d20 1 + 0 = 1 contro CD 12 - fallito";
+  - Scassina con 20: "Arnesi da scasso d20 20 + 7 = 27 contro CD 12 - riuscito", cassa aperta, Pozione e Sasso di Ezio da 2/3 a 3/4; immagine ispezionata.
+  - La prima versione del testo mostrava "d20 10" per un argomento fuori posto ed è stata corretta.
+- **Regressione su `Lvl_CombatPrototype`:** 12 turni con 9 unità senza errori nel log, coni nascosti come prima (V).
+- **Non verificati:**
+  - il tasto destro e i clic sul menu con il mouse reale: il menu è stato aperto con `OpenMenuFor` e le voci chiamate con `ObjectAction`;
+  - la chiusura del menu con un clic sul terreno;
+  - la sorpresa con `KnowsOf` dopo un ingresso riuscito nel cono;
+  - la camminata accucciata di Dreyfus e Occhio Torvo nell'immagine ravvicinata;
+  - lo scivolamento dei piedi, perché le velocità `CrouchRate` sono stime;
+  - la camminata accucciata durante lo scontro, quando un eroe è nascosto.
+- PIE è fermo.
+
+## 072 — 2026-11-27 — Alleati non scoperti fuori dal combattimento, come in Baldur's Gate 3
+
+Autore: Claude Code
+Tipo: Funzionalità
+Stato: Attuale
+
+### Richiesta e scelte
+
+L'utente chiede il comportamento di Baldur's Gate 3:
+
+- chi non viene scoperto resta in esplorazione e si può usare mentre lo scontro resta fermo, senza iniziativa e fuori dal giro dei turni;
+- entra quando attacca o viene scoperto;
+- se entra attaccando parte con l'azione, o l'azione bonus, consumata.
+
+Scelte:
+
+- **Esclusione all'avvio:** è fuori chi, con la furtività attiva, nessun nemico ingaggiato ha notato secondo `KnowsOf` della voce 071. Chi attacca con il clic entra sempre. Senza furtività entrano tutti, come prima.
+- **Guida libera solo nel turno di un alleato**, cioè quando lo scontro attende il giocatore: è il momento in cui lo scontro "resta fermo". Durante i turni nemici chi è fuori non si guida, ma può essere scoperto da un nemico che si muove.
+- **Iniziativa all'ingresso:** viene tirata e l'alleato è inserito nell'ordine senza cambiare il turno in corso. Se si inserisce prima della posizione attuale, agisce dal round successivo.
+- **Esclusi dai bersagli tramite `Hidden`:** gli alleati fuori combattimento sono anche nascosti, perché l'IA esclude già i nascosti da attacchi, tiri e incantesimi. `RevealCheck` non li rivela e per loro conta solo la prova di Furtività nel cono, come in esplorazione.
+- **Ingresso con l'attacco:** è previsto solo l'attacco in mischia, con l'azione spesa. Il caso dell'azione bonus è predisposto (`JoinSpent` 2) ma nessun gesto attuale lo usa.
+
+### Modifiche
+
+- **`BP_CombatController`, nuove variabili:** `OutCombat` (bool[]), `JoinSpent` (int[]), dimensionate in `LoadSheets`; `FreeUnit` (predefinito −1 nelle CDO del controller e del figlio, e azzerato in `LoadSheets` e `StartExploration`), `FreePending` e `FreeTarget`.
+- **Nuove funzioni:**
+  - `SplitParty` divide gli alleati all'avvio;
+  - `AnyOutCombat`;
+  - `SelectFree` / `ExitFree` per la guida libera, con possesso, ostacolo del NavMesh tolto e rimesso e attesa del NavMesh al ritorno;
+  - `FreeClickCommand` per i clic durante la guida libera;
+  - `FreeAttack` per l'attacco di sorpresa;
+  - `JoinCombat` per l'ingresso con iniziativa e inserimento ordinato in `TurnOrder` e `TurnPos`;
+  - `OutCombatTick` per la scoperta ogni 0,2 s e l'attacco all'arrivo.
+- **Funzioni modificate:**
+  - `StartCombat` chiama `SplitParty`. Chi è fuori diventa nascosto senza il messaggio "inizia nascosto", e la furtività resta attiva se qualcuno è fuori. Lo stato indica come guidarli;
+  - `StartTurn` consuma `JoinSpent`; `EndTurn` chiama `ExitFree`; `ApplyHit` fa entrare un alleato fuori combattimento colpito;
+  - `RevealCheck` e `CanOpportunityReact` ignorano gli alleati fuori combattimento;
+  - `UnitTag` mostra "FUORI COMBATTIMENTO";
+  - `StartExploration` azzera lo stato.
+- **EventGraph:**
+  - il clic sinistro chiama `FreeClickCommand` durante la guida libera;
+  - F1–F5 in combattimento chiamano `SelectFree`;
+  - il Tick del combattimento chiama `OutCombatTick`.
+  - Il diff mostra solo questi rami e il numero di eventi resta 45.
+- **`BP_CombatHUD`:**
+  - `DrawUnitFeedback` scrive "(fuori combattimento)" nella targhetta;
+  - `DrawVisionCones` disegna i coni anche in combattimento finché la furtività del gruppo è attiva e li colora con `SeesParty`.
+- **Documenti:** `CombatPrototype.md` ("Alleati fuori combattimento", sostituisce il paragrafo "Inizio nascosto"; comandi F1–F5) e `CONSTITUTION.md` (regola dello scontro e degli alleati non scoperti).
+
+### Verifiche
+
+- **Compilazione:** controller, controller figlio e HUD compilati con gli avvisi trattati come errori e salvati. Alla fine non restano pacchetti da salvare.
+- **Crash dell'editor:** la lettura DSL del grafo `RollAttack` fa esaurire la memoria all'editor. È successo due volte: è anche la causa del crash registrato nella voce 071. `RollAttack` non è stato letto né modificato; l'editor è stato riavviato.
+- **PIE su `Lvl_Exploration`, avvio:** gruppo in furtività con `ForcedD20` 20, poi Ezio attacca Guardia 1 con il clic.
+  - `TurnOrder` [Ezio, Guardia 1, Guardia 2]; Nephilim, Zestial, Dreyfus e Occhio Torvo fuori combattimento e nascosti;
+  - le guardie sono sorprese;
+  - stato con l'indicazione del tasto F.
+- **Guida libera e attacco di Nephilim:**
+  - nel turno di Ezio, `SelectFree(1)` seleziona Nephilim;
+  - spostato dietro Guardia 1 e in portata, `FreeAttack(5)` colpisce: HP da 58 a 47;
+  - Nephilim entra con iniziativa 12 in posizione 3 senza cambiare il turno di Ezio, con `JoinSpent` 1;
+  - al suo turno: azione non disponibile, attacchi 0, azione bonus disponibile, stato "azione gia spesa entrando in combattimento".
+- **Scoperta di Zestial:** messo a 2,3 m davanti a Guardia 2 durante la guida libera, viene scoperto entro 0,2 s ("Guardia 2 scopre Zestial"), entra con iniziativa 5 senza spese e la guida libera termina. Immagine ispezionata: barra dell'iniziativa con i nuovi ingressi.
+- **Seconda prova, dopo le correzioni:**
+  - targhette "(fuori combattimento)" e camera sul personaggio guidato, immagine ispezionata;
+  - il tiro dell'attacco di sorpresa di Dreyfus è nel registro e nel banner: "d20 con vantaggio (15, 1) 15 + 2 = 17 contro CA 17 - COLPITO | … | Dreyfus entra in combattimento: iniziativa 6 (azione gia spesa per questo round)". Nella prima prova questo testo veniva sovrascritto.
+- **Vittoria con due alleati ancora fuori:** ritorno all'esplorazione con `OutCombat` tutto falso e `FreeUnit` −1. Gli alleati hanno di nuovo i propri controller e seguono il personaggio guidato.
+- **Regressione su `Lvl_CombatPrototype`:** 12 turni con 9 unità, nessuno fuori combattimento e nessun errore nel log.
+- **Non verificati:**
+  - clic reali del mouse e tasti F veri: sono stati usati `SelectFree` e `FreeAttack` e le posizioni sono state impostate da script. In particolare non sono stati provati l'avvicinamento con `FreeClickCommand` a un nemico lontano e l'attacco all'arrivo;
+  - i coni disegnati in combattimento: la condizione è cambiata, ma le guardie erano fuori dall'inquadratura;
+  - l'ingresso per danni (`ApplyHit`) e la scoperta durante un turno nemico;
+  - l'attacco di sorpresa di Ezio con l'Attacco furtivo e quello di Nephilim con la Potenza del gigante;
+  - nella seconda prova il gruppo non si è mosso verso le guardie all'inizio del PIE e l'attacco è partito dal punto di partenza. È lo stesso ritardo del NavMesh all'avvio già osservato nella voce 071, non indagato oltre.
+- PIE è fermo.
+
+## 073 — 2026-11-28 — Dialoghi con i PNG e prove sociali, in stile Baldur's Gate 3
+
+Autore: Claude Code
+Tipo: Funzionalità
+Stato: In parte sostituito da 074 (riquadro del dialogo in basso a sinistra)
+
+### Richiesta e scelte
+
+L'utente chiede di "provare a parlare a un PNG". Scelte, in assenza di indicazioni:
+
+- **Interfaccia in stile BG3:** parla il personaggio guidato. Le risposte con prova mostrano abilità, CD, bonus e probabilità. Il 20 naturale riesce sempre e l'1 naturale fallisce sempre; ogni prova si tenta una volta sola.
+- **Dialogo come dati per istanza:** array paralleli su `BP_NPC`, come la configurazione `Spawn*` e gli oggetti interattivi, non grafi per ogni PNG. Così un nuovo PNG si scrive dai dettagli dell'istanza.
+- **PNG come figlio di `BP_Interactable`:** riusa avvicinamento al clic, uso in sospeso e intercettazione dei clic già esistenti.
+- **Abilità sociali nelle schede:** quattro campi nuovi. I modificatori sono ricavati dai TS di Carisma e Saggezza. Le competenze sono una scelta plausibile per le classi (Ezio Furfante con Maestria nell'Inganno; paladino, stregone e warlock nelle abilità di Carisma), da correggere se l'utente ha le schede complete.
+- **Primo PNG di prova:** Mirella, contrabbandiera nella zona di partenza. Con le prove si ottengono pozioni, la chiave della "Cassa chiusa" o un consiglio.
+
+### Modifiche
+
+- **Dati:**
+  - `S_CombatSheet`: `PersuasionBonus`, `DeceptionBonus`, `IntimidationBonus`, `InsightBonus`;
+  - valori in tutte le righe di `DT_CombatSheets` (tabella in `CombatPrototype.md`).
+- **`BP_NPC`**, nuovo, figlio di `BP_Interactable`:
+  - componente `Body` (`SKM_Quinn_Simple`, `MM_Idle`), aggiunto con l'API Python dell'editor;
+  - construction script con `Base` come pilastro invisibile cliccabile;
+  - variabili per istanza `Lines`, `OptNode`, `OptText`, `OptSkill`, `OptDC`, `OptNext`, `OptFail`, `OptEffect`, `OptArg` e `OptTried`, che è di runtime;
+  - CDO con `Kind` 2.
+- **`BP_CombatController`:**
+  - variabili `DlgOpen`, `DlgNpc`, `DlgNode`, `DlgOpts`, `DlgSpeaker`, `SkillBonus`;
+  - funzioni nuove: `SkillName`, `SkillOf`, `StartDialogue`, `DlgBuild`, `DlgChoose`, `DlgEffect`, `EndDialogue`, `UseOrTalk`, `ObjectRightClick`;
+  - modificate:
+    - `ClickObject` ed `ExploreTick` passano da `UseOrTalk`;
+    - `ExploreClick` e `ObjectMenu` sono bloccati durante il dialogo, e il tasto destro su un PNG avvia il dialogo;
+    - `StartCombat` chiude il dialogo;
+    - `LoadSheets` legge le abilità sociali;
+    - i tasti 1–6 scelgono la risposta se il dialogo è aperto, altrimenti selezionano l'incantesimo come prima.
+  - `BP_ExploreController` ricompilato.
+- **`BP_CombatHUD`:**
+  - `DrawDialogue`, con le variabili `DlgBX`/`DlgBY`/`DlgBW`/`DlgBH`;
+  - `IsPointOverUI` include il riquadro;
+  - le hitbox `Dlg<k>` chiamano `DlgChoose`.
+- **`Lvl_Exploration`:** attore "Mirella" (`BP_NPC`) a (9; 6 m), nella cartella `Exploration/NPC`, con 10 nodi e 15 risposte.
+- **Documenti:** `CombatPrototype.md` (sezione "Dialoghi con i PNG", comandi) e `CONSTITUTION.md` (regola dei dialoghi).
+
+### Verifiche
+
+- **Compilazione e salvataggio:**
+  - controller, controller di esplorazione, HUD e `BP_NPC` compilati con gli avvisi trattati come errori;
+  - `StartDialogue`, `DlgChoose` e `DlgEffect` riletti dopo la scrittura;
+  - salvati struttura, tabella, Blueprint e mappa. Alla fine non restano pacchetti da salvare.
+- **`SkillBonus` in PIE:** contiene i valori della tabella, per esempio Ezio [5, 8, 2, 4] e Dreyfus [7, 7, 4, 4].
+- **PIE su `Lvl_Exploration`, avvio del dialogo:** con il clic su Mirella, Ezio cammina da 14 m fino a circa 2,5 m e si apre il dialogo. Immagine ispezionata:
+  - riquadro in basso a sinistra con battuta su due righe, sei risposte numerate e le quattro prove in oro con CD, bonus e probabilità (per esempio Persuasione 70%, Intimidazione 45%);
+  - registro con la conversazione;
+  - nessuna sovrapposizione con il registro.
+- **Scelte e prove:**
+  - Persuasione con d20 15: riuscita, pozioni di Ezio da 2 a 4, nodo 2;
+  - ritorno al nodo 0: la Persuasione non compare più;
+  - Intimidazione con d20 1: fallita, nodo 5;
+  - Inganno con d20 20: riuscito, la "Cassa chiusa" passa a `LockDC` 0 e compare "SBLOCCATO";
+  - di nuovo al nodo 0 restano solo Chi sei?, Intuizione e congedo. Immagine ispezionata.
+- **Tasti reali**, con InputToolset:
+  - il 2 tenta l'Intuizione con d20 5: 9 contro 10, fallita;
+  - l'1 torna indietro e il 2 chiude il dialogo.
+- **Blocchi e chiusure:**
+  - un clic sul terreno durante il dialogo non sposta Ezio;
+  - il tasto destro sul PNG, chiamando `ObjectRightClick`, riapre il dialogo con le risposte rimaste;
+  - `StartCombat` durante il dialogo lo chiude e lo scontro parte normalmente.
+- **Regressione su `Lvl_CombatPrototype`:** il tasto 1 reale nel turno di Dreyfus seleziona ancora l'incantesimo 0; 10 turni senza errori. Nessun errore runtime nel log in queste prove.
+- **Non verificati:**
+  - il clic reale del mouse sulle risposte, cioè le hitbox, e sul PNG: sono stati usati `ExploreClick` con il PNG come bersaglio e `DlgChoose`;
+  - l'apertura della cassa sbloccata dopo il dialogo, cioè la logica della voce 070 con `LockDC` 0;
+  - l'orientamento esatto del PNG verso chi parla: nell'immagine Mirella appare girata verso Ezio, ma non è stato misurato;
+  - Mirella è nella zona di partenza, fuori dalla vista delle guardie, quindi uno scontro iniziato da un nemico durante un dialogo reale non è stato provato. È stata provata solo la chiamata diretta di `StartCombat`.
+- PIE è fermo.
+
+## 074 — 2026-11-28 — Regia cinematografica dei dialoghi
+
+Autore: Claude Code
+Tipo: Funzionalità
+Stato: Attuale
+
+### Richiesta e scelte
+
+L'utente chiede dialoghi "cinematografici" come in BG3 e, per ora, la sola regia della camera. Voci, gesti e volti verranno valutati in seguito con strumenti esterni, come Blender o MetaHuman.
+
+Scelte:
+
+- **Regia procedurale**, come in BG3: le inquadrature si calcolano dalle posizioni dei due interlocutori. Non ci sono sequenze di Sequencer per ogni dialogo, quindi funziona per qualsiasi `BP_NPC` senza lavoro aggiuntivo.
+- **Campo e controcampo da sopra la spalla:**
+  - stacco netto al cambio di chi parla;
+  - lenta carrellata in avanti;
+  - camera sempre dallo stesso lato dell'asse.
+- **Camera all'altezza media degli occhi dei due:** il divario fra Ezio (1,1 m) e i personaggi alti renderebbe l'inquadratura all'altezza dell'uno o dell'altro troppo bassa o troppo alta.
+- **Battuta del personaggio:** la risposta scelta viene "detta" dal personaggio per una durata proporzionale al testo, saltabile con un clic, prima che il PNG risponda.
+- **Interfaccia ridotta:** bande nere e sottotitoli centrati; nessuna interfaccia di esplorazione durante il dialogo.
+
+### Modifiche
+
+- **`BP_CombatController`:**
+  - variabili `DlgCam` (CameraActor), `DlgShot`, `DlgHold`, `DlgSay`, `DlgShotT`, `DlgSide`, `DlgClosing`, `DlgFov` (CDO 50 nei due controller);
+  - funzioni nuove: `HeadPos`, `CineShot`, `CineStart`, `DlgTick`;
+  - modificate:
+    - `StartDialogue` chiama `CineStart`;
+    - `DlgChoose` salta la battuta in corso, imposta la battuta del personaggio e chiude in modo differito con `DlgClosing`, e segna il tiro come già registrato (`LastLogged`) per non duplicarlo nel registro;
+    - `EndDialogue` ripristina la camera e la visibilità degli alleati;
+    - `ExploreTick` chiama `DlgTick` e sospende `UpdateFollowers` durante il dialogo;
+    - `SetLeader` è bloccato durante il dialogo.
+- **`BP_CombatHUD`:**
+  - `ReceiveDrawHUD`: con il dialogo aperto disegna solo `DrawDialogue`;
+  - `DrawDialogue` riscritto con bande nere, tiro, sottotitolo centrato con ombra, risposte centrate e hitbox a schermo intero per saltare la battuta.
+- **`Lvl_Exploration`:** NavMesh ricostruito e mappa salvata, perché i dati del NavMesh salvati non davano più percorsi validi. Probabilmente la causa è l'ostacolo di Mirella, aggiunto nella voce 073 senza ricostruire.
+- **Documenti:** `CombatPrototype.md` (regia, riquadro e limiti) e `CONSTITUTION.md`.
+
+### Verifiche
+
+- **Compilazione e salvataggio:** controller, controller di esplorazione e HUD compilati con gli avvisi trattati come errori e salvati. `CineStart`, `HeadPos` e `DlgChoose` riletti. Alla fine non restano pacchetti da salvare.
+- **Correzioni durante la prova:**
+  - nella prima versione di `HeadPos` il cast fallito a `Character` interrompeva la funzione per il PNG, che restituiva (0, 0, 0): la camera inquadrava il vuoto. Ora il ramo è scelto con `ClassIsChildOf` prima del cast;
+  - i compagni coprivano l'inquadratura: risolto nascondendo chi è sulla linea di vista;
+  - sottotitoli ingranditi (scala 1,3).
+- **PIE su `Lvl_Exploration`, immagini ispezionate:**
+  - transizione dalla vista dall'alto a Mirella inquadrata a mezzo busto, con bande nere, sottotitolo e sei risposte;
+  - dopo la scelta, controcampo su Ezio con il sottotitolo "Ci serve aiuto per superare le guardie." e il tiro di Persuasione nella banda superiore;
+  - dopo il salto della battuta (`DlgHold` da 0,01 a 0, `DlgShot` 0, nodo 2), di nuovo Mirella con la battuta successiva;
+  - con il congedo, la camera torna al personaggio (`GetViewTarget` = Ezio), l'interfaccia di esplorazione ricompare, nessun alleato resta nascosto e il gruppo si muove di nuovo al clic.
+- **Registro:** una sola riga per tiro, nessun errore runtime.
+- **Regressione su `Lvl_CombatPrototype`:** 10 turni senza errori, HUD di combattimento invariato (immagine ispezionata).
+- **Non verificati:**
+  - clic reale per saltare la battuta;
+  - dialoghi con altri personaggi che parlano (solo Ezio);
+  - un PNG vicino a un muro, dove la camera può finire dentro la parete;
+  - l'aspetto a risoluzioni diverse da 1280 × 947.
+- PIE è fermo.
+
+## 075 — 2026-11-28 — Personaggio fermo al clic nel primo Play dopo l'apertura dell'esplorazione
+
+Autore: Claude Code
+Tipo: Correzione
+Stato: Attuale
+
+### Richiesta e scelte
+
+L'utente segnala che in esplorazione il personaggio non si muove più al clic.
+
+Diagnosi dal log:
+
+- il codice delle voci 073–074 non c'entra;
+- all'apertura di `Lvl_Exploration` l'editor ricostruiva da zero il NavMesh, perché il `RecastNavMesh` ha "Force Rebuild on Load" attivo;
+- il Play, avviato 1,7 s dopo, è partito senza percorsi;
+- la ricostruzione si è chiusa solo dopo la fine del Play (13,2 s).
+
+È la causa del "primo PIE dopo il riavvio" già osservato nelle voci 071 e 072, mai indagato fino a ora.
+
+Scelta: spegnere la ricostruzione all'apertura della mappa e salvare un NavMesh aggiornato. Il NavMesh resta dinamico in gioco per gli ostacoli, le unità e il cancello.
+
+### Modifiche
+
+- **`Lvl_Exploration`:**
+  - `RecastNavMesh-Default` con `ForceRebuildOnLoad` falso;
+  - NavMesh ricostruito (`RebuildNavigation`) e mappa salvata.
+- **`CombatPrototype.md`:** nota nella sezione Navigazione, con l'indicazione di ricostruire i percorsi dopo aver modificato la mappa.
+
+### Verifiche
+
+- **Prima della correzione:**
+  - nel log della sessione dell'utente: "RebuildAll building NavData" all'apertura della mappa, Play 1,7 s dopo, build terminata solo dopo la fine del Play;
+  - in una mia sessione avviata nello stesso modo, `FindPathToLocationSynchronously` restava non valido.
+- **Con il clic simulato da script e reale:** in un Play avviato con il NavMesh pronto, il clic fatto da script con `ExploreClick` e quello reale (Enhanced Input `IA_SetDestination_Click` con il cursore posizionato) muovono Ezio. Questo conferma che il percorso del clic funziona.
+- **Dopo la correzione:** caricata un'altra mappa, riaperta `Lvl_Exploration` e avviato subito il Play, il percorso è valido già a 0,38 s di gioco. Il clic reale muove Ezio da (−5; 0 m) a (0,6; 1 m). `ForceRebuildOnLoad` risulta falso dopo il ricaricamento, quindi è salvato.
+- Alla fine non restano pacchetti da salvare.
+- **Non verificati:**
+  - `Lvl_CombatPrototype` non è stata modificata e potrebbe avere la stessa impostazione: lì il problema non è stato segnalato;
+  - se in futuro si modificherà la mappa senza ricostruire i percorsi, il NavMesh salvato sarà obsoleto.
+- PIE è fermo.
+
+## 076 — 2026-11-28 — Attivazione dei plugin MetaHuman
+
+Autore: Claude Code
+Tipo: Configurazione
+Stato: Attuale
+
+### Richiesta e scelte
+
+L'utente approva una prova MetaHuman per dare a Mirella un volto animabile, con labiale da audio nei dialoghi cinematografici della voce 074. Prima si prova su un PNG, poi si valuterà se estenderlo agli eroi.
+
+Motivi della scelta:
+
+- i cinque modelli Meshy degli eroi non hanno né morph target facciali né ossa del volto (67 ossa, 77 per Occhio Torvo; nessuna mascella, occhi o labbra), quindi oggi non possono avere labiale;
+- MetaHuman Creator (Mesh to MetaHuman, cioè adattamento a una testa 3D esistente) e MetaHuman Animator (animazione del volto da audio) sono già inclusi nel motore 5.9, ma non erano attivi nel progetto.
+
+L'immagine di Mirella la prepara l'utente.
+
+### Modifiche
+
+- **`RalyaLands.uproject`:** attivati i plugin
+  - `MetaHuman` (MetaHuman Animator);
+  - `MetaHumanCharacter` (MetaHuman Creator, beta);
+  - `MetaHumanGenerator` (toolset AI sperimentale per creare e regolare i MetaHuman).
+
+  `MetaHumanSDK` è già attivo per impostazione predefinita. Il toolset di MetaHuman Animator è già incluso in `AllToolsets`.
+- Il file di progetto resta escluso dai commit, come da prassi.
+
+### Verifiche
+
+- JSON del `.uproject` validato.
+- Prima della modifica nessun pacchetto risultava da salvare nell'editor.
+- **Non verificati, servono il riavvio dell'editor e il download del contenuto facoltativo di MetaHuman:**
+  - il caricamento effettivo dei plugin;
+  - la disponibilità dei toolset MCP MetaHuman;
+  - l'accesso al servizio di auto-rigging di Epic.

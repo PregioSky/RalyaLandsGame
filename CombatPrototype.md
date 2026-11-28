@@ -4,7 +4,7 @@ Questa guida descrive il comportamento corrente. La storia delle scelte, delle p
 
 ## Avvio e controlli
 
-Aprire `/Game/CombatPrototype/Lvl_CombatPrototype` e premere **Play**. La mappa iniziale globale del progetto resta `Lvl_TopDown`: il prototipo va aperto esplicitamente.
+Aprire `/Game/CombatPrototype/Lvl_CombatPrototype` e premere **Play**. La mappa iniziale globale del progetto resta `Lvl_TopDown`: il prototipo va aperto esplicitamente. Per l'esplorazione aprire invece `/Game/CombatPrototype/Lvl_Exploration` (voce 068, sezione [Esplorazione](#esplorazione)); i comandi sotto valgono in combattimento in entrambe le mappe.
 
 - **Clic sinistro sul terreno:** muove l'unità attiva lungo la navigazione, entro il movimento residuo.
 - **Clic sinistro direttamente su un nemico:** sceglie un punto libero a 1,5 m dal nemico, avvicina l'unità e attacca appena entra in portata. Se il budget non basta, si ferma senza attaccare. Il terreno vicino resta selezionabile come destinazione di movimento.
@@ -220,6 +220,13 @@ Regole D&D 5e, scelte con l'utente come base modificabile:
 - **Effetti:** il nascosto non può essere scelto come bersaglio dalle guardie (`PlanAITurn`), non provoca attacchi di opportunità e il suo prossimo attacco ha vantaggio (due d20, il maggiore), che attiva anche l'Attacco furtivo. L'anteprima mostra la probabilità con vantaggio.
 - **Rivelazione** (`RevealCheck`, a ogni tick): attaccando, anche con una reazione, o restando fermo in vista di un nemico. Durante il proprio movimento l'unità resta nascosta, quindi può uscire dalla copertura e attaccare con vantaggio, come in Baldur's Gate 3; se si ferma in vista viene scoperta. Un nemico che durante il suo turno arriva in vista di un'unità ferma la scopre.
 - Il nascosto è indicato con `(nascosto)` accanto al nome sopra l'unità.
+- **Camminata accucciata** (voce 069): gli eroi nascosti in combattimento, o in furtività in esplorazione, usano la loro clip accucciata. `UpdateSneak` nel controller imposta `Sneaking` sull'unità, e `UpdateCrouch` / `CrouchStep` in `BP_CombatUnit` la riproducono in loop in modalità single node, con velocità proporzionale al movimento: `CrouchRate` è la velocità in cm/s a cui la clip va a velocità 1, e la riproduzione resta fra 0,5 e 2,5 (voce 071). Da fermi la clip si congela, quindi la posa resta accucciata. Quando l'unità non è più nascosta si torna all'Animation Blueprint; se nel frattempo parte un'altra animazione (attacco, colpo, oggetto), quella ha la precedenza.
+  - Clip (`CrouchAnim`, voce 071): per tutti e cinque `A_<Nome>_Cautious_Crouch_Walk_Forward_inplace`, camminata accucciata in avanti e sul posto, con `CrouchYaw` 0.
+    - Zestial e Dreyfus hanno la clip originale Meshy.
+    - Per Ezio, Nephilim e Occhio Torvo la clip è stata ricavata da quella di Zestial copiando le rotazioni locali delle ossa: gli scheletri Meshy hanno gli stessi nomi e orientamenti. Le altre ossa tengono le traslazioni del proprio scheletro e il bacino è scalato sull'altezza del personaggio (Ezio 0,48, Nephilim 1,01, Occhio Torvo 0,90). Le ossa in più di Occhio Torvo (`bone_005`–`bone_024`) restano ferme sulla posa della camminata.
+    - Le clip della voce 069 non erano sul posto: il bacino avanzava di circa 1,5 m per ciclo e poi tornava indietro. Quella di Ezio era anche laterale.
+    - `CrouchRate`: Ezio 78, Nephilim 165, Zestial 163, Dreyfus 160, Occhio Torvo 147 cm/s, stimati dall'avanzamento della clip non sul posto di Zestial scalato per ogni personaggio.
+  - Le guardie non hanno clip e non si accucciano.
 - **Coni sul terreno** (`DrawVisionCones` nell'HUD): per ogni guardia viva, contorno e raggi del cono proiettati a terra, mostrati con **V** (`HideCones` nel controller; voce 023). Dalla voce 062 `HideCones` vale `true` per default, quindi i coni sono nascosti all'avvio. 25 tracce per guardia all'altezza degli occhi tagliano il cono sui muri più alti di 1,6 m; i blocchi più bassi non lo fermano. Il cono è giallo, e diventa rosso se vede l'unità alleata attiva.
 
 ## Azione e azione bonus
@@ -464,6 +471,215 @@ Tredici attori nella cartella Outliner `CombatPrototype/Arena`:
 
 Interno di circa 21 × 16 metri e due passaggi a nord e sud del muro, larghi circa 4,6 metri. Sono ostacoli di movimento e, dalla voce 035, di copertura: il muro centrale (1,8 m) dà copertura totale, i blocchi laterali (1,2 m) mezza copertura a chi vi sta dietro. Con 9 metri e portata di 1,5 m, il primo attacco attorno al muro costa circa 7,3–7,5 metri: già dal primo turno Nephilim e le guardie possono colpire; Ezio, con 7,5 m, ci arriva appena o no secondo il percorso. Le rovine e le casse (voce 040, richiesta dell'utente di rendere l'arena più varia) aggiungono mezza copertura, tre quarti accanto alle colonne e copertura totale dietro le colonne. Lasciano percorribili i passaggi: fra il muro centrale e le rovine resta un corridoio di circa 1,9 m, e oltre le rovine circa 2,1 m fino al muro nord; percorsi NavMesh verificati verso nord e sud. Elementi grigi e colonne scure con i materiali di prototipo già usati.
 
+## Esplorazione
+
+Introdotta nella voce 068. La mappa `Lvl_Exploration` parte in esplorazione; `Lvl_CombatPrototype` resta l'arena di solo combattimento e parte subito con l'iniziativa.
+
+**Comandi in esplorazione**
+
+- **Clic sul terreno:** il personaggio guidato cammina senza budget né turni. Gli altri quattro lo seguono in formazione, due file da due dietro di lui (1,7 e 3,4 m indietro, ±1,1 m di lato).
+- **F1–F5, clic sul ritratto o clic su un alleato:** cambia il personaggio guidato.
+- **Clic diretto su un nemico vivo:** avvia lo scontro con il suo gruppo; se il nemico non ha notato il gruppo può essere sorpreso (vedi sotto).
+- **N:** attiva o disattiva la furtività del gruppo (voce 069). In combattimento N resta Nascondersi.
+- **Clic su un forziere o un cancello:** il personaggio guidato lo raggiunge e prova ad aprirlo (voce 070). Se è chiuso a chiave viene rifiutato.
+- **Clic su un PNG** (voce 073): dialogo; risposte con il clic o con i tasti 1–6.
+- **F1–F5 in combattimento** (voce 072): durante il turno di un alleato, guida un personaggio fuori combattimento; il tasto F del personaggio di turno torna al turno.
+- **Tasto destro su un oggetto:** menu Apri, Scassina, Forza (voce 071). In combattimento il tasto destro resta l'annullamento dell'incantesimo.
+- **R:** riposo breve; **P:** riposo lungo (voce 070). In combattimento R resta Recuperare energie.
+- **WASD, C, rotellina, tasto centrale, I, L, V:** come in combattimento.
+- Le azioni di combattimento sono disattivate: `CanAct` è falso e `EndTurn` non ha effetto.
+
+**Ingaggio**
+
+- Ogni 0,25 s `CheckEngage` controlla se un nemico vivo vede un alleato vivo, con lo stesso cono di `IsSeenBy` usato per Nascondersi: 18 m e 120° dalla scheda, senza ostacoli. Se succede, `StartCombat` avvia lo scontro con il gruppo di quel nemico (`Group`); in alternativa lo scontro parte dal clic su un nemico.
+- Partecipano (`Engaged`) i cinque alleati e solo i nemici del gruppo. `RollInitiative` mette in `TurnOrder` solo loro, e il giro dei turni in `EndTurn` usa la lunghezza di `TurnOrder`.
+- La vittoria (`TeamDefeated`) conta solo i nemici ingaggiati. Gli altri gruppi restano fermi al loro posto.
+- La barra dell'iniziativa mostra solo i partecipanti.
+- Il registro riporta il motivo, per esempio "Guardia 2 vede Zestial" o "Ezio attacca Guardia 3".
+
+**Fine dello scontro**
+
+- Dopo una vittoria `UpdateCombatEnd` attende 3 s, poi `EndCombat`:
+  - rialza con 1 HP gli alleati a terra;
+  - toglie prono, trattenuto, stupore e paura;
+  - termina concentrazione e Potenza del gigante;
+  - torna all'esplorazione con `StartExploration`.
+- HP, slot, oggetti e usi per scontro si conservano.
+- La sconfitta resta definitiva.
+
+**Furtività e sorpresa** (voce 069; prima di questa voce la sorpresa non esisteva)
+
+- **Furtività del gruppo (N):** `ToggleSneak` accende la furtività e azzera `SneakPass`. Il gruppo cammina a 170 cm/s, accucciato, e l'HUD mostra i coni visivi dei nemici vivi: gialli, rossi se il nemico ha in vista un alleato (`SeesParty`).
+- **Prova all'ingresso nel cono** (voce 071, sostituisce la prova unica al momento di N della voce 069):
+  - `CheckEngage` usa `Detects`. Quando un alleato entra nel cono di un nemico (`IsSeenBy`, cioè cono e ostacoli) a più di 3 m, `SneakCheck` tira la sua Furtività, d20 + `StealthBonus` con svantaggio se `StealthDisadvantage`, contro la Percezione passiva di quel nemico. `ForcedD20` vale anche qui;
+  - l'esito va nel banner dei tiri, nel registro e sopra l'eroe ("NON VISTO" o "VISTO");
+  - un fallimento avvia lo scontro;
+  - l'esito resta in `SneakPass[osservatore × UnitCount + alleato]` finché l'alleato resta nel cono. Uscendo si azzera, e rientrando si tira di nuovo;
+  - entro 3 m chi è in vista viene sempre notato. Senza furtività vale la sola vista, come nella voce 068.
+- **Sorpresa (5e):** se lo scontro parte dal clic del giocatore (`Ambush`), ogni nemico ingaggiato che non nota nessun alleato vivo è sorpreso (`Surprised`). Per notarlo usa `KnowsOf`, che non tira: conta la vista senza furtività, la vista entro 3 m o una prova già fallita contro quel nemico.
+  - mostra "SORPRESO" e il registro lo annota;
+  - non ha reazioni fino alla fine del suo primo turno;
+  - nel primo turno ha velocità 0 (`MoveSpeed`), nessuna azione né azione bonus, e il turno passa da solo;
+  - `EndTurn` toglie la sorpresa e restituisce la reazione.
+  - Se invece è un nemico a vedere il gruppo, nessuno è sorpreso.
+- **Alleati fuori combattimento** (voce 072, come in Baldur's Gate 3, per richiesta dell'utente; sostituisce l'inizio nascosto della voce 069, in cui tutti gli alleati entravano nello scontro):
+  - **All'avvio**, con la furtività attiva, `SplitParty` (chiamata da `StartCombat` prima di `RollInitiative`) lascia fuori dallo scontro ogni alleato vivo che nessun nemico ingaggiato ha notato (`KnowsOf`). Fa eccezione chi ha attaccato con il clic (`Ambush` e personaggio guidato).
+    - Gli esclusi hanno `OutCombat`, `Engaged` falso e `Hidden` vero, quindi l'IA non li considera bersagli. Non entrano nell'iniziativa; sopra di loro compaiono "NON SCOPERTO" e la targhetta "(fuori combattimento)".
+    - La furtività del gruppo resta attiva finché c'è qualcuno fuori (`AnyOutCombat`), e con essa i coni visivi.
+    - Senza furtività entrano tutti, come prima.
+  - **Alleati nello scontro non visti:** un alleato che entra nello scontro ma è fuori dalla vista dei nemici ingaggiati parte nascosto, come nella voce 069.
+  - **Guida libera:** durante il turno di un alleato, il tasto F di un personaggio fuori combattimento lo seleziona (`SelectFree`): lo scontro resta fermo in attesa.
+    - Il personaggio non è più un ostacolo del NavMesh, il controller lo possiede, la camera lo segue e cammina accucciato a 170 cm/s.
+    - I clic passano da `FreeClickCommand`: terreno per muoversi senza budget, un altro alleato fuori combattimento per cambiare, il personaggio di turno per tornare.
+    - Il tasto F del personaggio di turno torna al turno (`ExitFree`), che rende di nuovo l'unità un ostacolo e attende il NavMesh. Lo fa anche `EndTurn`.
+  - **Scoperta:** `OutCombatTick` controlla ogni 0,2 s, anche durante i turni nemici, ogni alleato fuori combattimento contro ogni nemico ingaggiato con `Detects`, cioè la prova di Furtività all'ingresso nel cono e il limite di 3 m.
+    - Se è scoperto, `JoinCombat` tira la sua iniziativa e lo inserisce nell'ordine dei turni in base a `InitKey`, senza cambiare il turno in corso. Se si inserisce prima della posizione attuale agisce dal round successivo.
+    - Lo stesso accade se subisce danni (`ApplyHit`).
+  - **Attacco di sorpresa:** un clic su un nemico ingaggiato porta il personaggio a 1,25 m e attacca in mischia all'arrivo; se è già in portata attacca subito (`FreeAttack`).
+    - L'attacco usa `RollAttack`, con vantaggio perché il personaggio è nascosto, poi `JoinCombat` con l'azione spesa (`JoinSpent` 1). Nel registro e nel banner compaiono il tiro e l'ingresso nello scontro.
+    - Al primo turno dell'alleato `StartTurn` toglie l'azione e lascia l'azione bonus. Il valore 2 di `JoinSpent`, per l'azione bonus, è previsto ma nessun gesto attuale lo usa.
+    - `SneakUsed`, `RangedMode` e `GiantBonusUsed` del personaggio di turno vengono salvati e ripristinati attorno al tiro.
+  - Gli alleati fuori combattimento non fanno attacchi di opportunità (`CanOpportunityReact`) e `RevealCheck` non li rivela: per loro vale solo la prova nel cono.
+  - Alla fine dello scontro `StartExploration` azzera `OutCombat` e `FreeUnit`, e il gruppo riprende a seguire il personaggio guidato.
+  - **Limiti:**
+    - da fuori combattimento si può solo muoversi e attaccare in mischia; incantesimi, oggetti, Spinta e tiro a distanza non sono disponibili;
+    - la guida libera è possibile solo nel turno di un alleato vivo che agisce. Se nello scontro restassero soltanto alleati a terra, chi è fuori non potrebbe muoversi;
+    - i nemici di altri gruppi non scoprono gli alleati fuori combattimento durante uno scontro.
+
+**Oggetti interattivi** (voce 070)
+
+- **`BP_Interactable`** in `/Game/CombatPrototype/Interactables/`: attore con i componenti `Base` e `Lid`, configurato dalle variabili modificabili per istanza.
+  - `Kind`: 0 forziere, 1 cancello.
+  - `Label`: nome nel registro.
+  - `Loot`: bottino nello stesso formato del campo `Items` delle schede, per esempio `HealingPotion:1,Stone:2`.
+  - `LockDC`: CD per forzarlo; 0 significa nessuna serratura.
+  - Il construction script trasforma il tipo 1 in un pannello di 5 × 3 m con `MI_Gate` e nasconde il coperchio.
+  - Materiali `MI_Chest`, `MI_ChestTrim` e `MI_Gate`, istanze di `BasicShapeMaterial`.
+- **Uso:**
+  - il clic su un oggetto passa da `ExploreClick` a `ClickObject`. Se il personaggio guidato è entro 2,6 m, `UseObject` agisce subito; altrimenti il personaggio raggiunge un punto a 1,15 m dall'oggetto, dal proprio lato, e `ExploreTick` lo usa all'arrivo (`PendingUse` / `PendingObj`);
+  - un clic sul terreno annulla l'uso in sospeso;
+  - il clic sinistro è sempre un tentativo di apertura (voce 071). Se l'oggetto è chiuso a chiave (`LockDC` > 0) non si apre: compaiono "CHIUSO A CHIAVE" sopra il personaggio, una riga nel registro e l'indicazione del tasto destro;
+  - il tasto destro su un oggetto ancora chiuso apre un menu contestuale disegnato dall'HUD (`ObjectMenu` → `OpenMenuFor`, `DrawObjectMenu`). Le voci sono Apri e, se c'è una serratura, Scassina e Forza, con bonus, CD e probabilità come in BG3. La scelta (`ObjectAction`) porta il personaggio all'oggetto come il clic sinistro (`PendingMode`). Un clic altrove chiude il menu, che occupa la sua area dell'HUD (`IsPointOverUI`);
+  - **Scassina:** d20 + `ToolsBonus` (destrezza più competenza negli arnesi da scasso). Le schede non hanno questo valore: con le classi attuali coincide con il TS di Destrezza (`SaveBonus`), perché solo il ladro ha sia la competenza nei TS di Destrezza sia quella negli arnesi. Non serve possedere gli arnesi;
+  - **Forza:** d20 + `Athletics`;
+  - entrambe sono prove contro `LockDC`, mostrate nel banner, e si possono ritentare anche con un altro personaggio. Una riuscita toglie la serratura e apre l'oggetto; un fallimento mostra "FALLITO";
+  - il forziere aggiunge il bottino all'inventario del personaggio guidato, mostra "BOTTINO" e annota gli oggetti nel registro; il coperchio ruota di 105° sulla cerniera posteriore;
+  - il cancello sprofonda di 3,1 m in circa 0,8 s, poi perde la collisione. Il NavMesh dinamico apre il passaggio.
+- **Nella mappa:**
+  - "Cassa chiusa" a (6; −10 m), CD 12, contiene una pozione e un sasso;
+  - "Forziere delle guardie" nella zona A, a (41; −11 m), contiene due pozioni e due sassi;
+  - "Cancello" nel varco nord del secondo tramezzo, a (45; 10,5 m), da aprire per raggiungere la zona B.
+
+**Dialoghi con i PNG** (voce 073, in stile Baldur's Gate 3)
+
+- **`BP_NPC`** in `/Game/CombatPrototype/Interactables/`: figlio di `BP_Interactable` con `Kind` 2.
+  - Ha il componente `Body`: manichino `SKM_Quinn_Simple` con `MM_Idle` in loop, senza collisione.
+  - Il construction script trasforma `Base` in un pilastro invisibile di 0,5 × 0,5 × 1,8 m, che riceve i clic e fa da ostacolo, e nasconde `Lid`.
+- **Dati del dialogo**, in variabili modificabili per istanza:
+  - `Lines`: una battuta per nodo; l'indice è il nodo e `|` va a capo;
+  - risposte in array paralleli, uno per risposta:
+    - `OptNode`: nodo in cui compare la risposta;
+    - `OptText`: testo;
+    - `OptSkill`: prova, −1 nessuna, poi 0 Persuasione, 1 Inganno, 2 Intimidazione, 3 Intuizione;
+    - `OptDC`: CD della prova;
+    - `OptNext` / `OptFail`: nodo successivo in caso di riuscita (o senza prova) e di fallimento; −1 termina;
+    - `OptEffect`: effetto alla riuscita, 0 nessuno, 1 consegna gli oggetti di `OptArg` (formato di `Loot`) al personaggio che parla, 2 sblocca l'oggetto interattivo con `Label` = `OptArg` (`LockDC` 0);
+    - `OptArg`: argomento dell'effetto;
+  - `OptTried`, a runtime: risposte già usate.
+- **Avvio:** il clic sinistro o destro sul PNG passa da `ClickObject` (avvicinamento a 1,15 m come per gli oggetti) a `UseOrTalk`, che chiama `StartDialogue`.
+  - Il personaggio guidato si ferma e diventa chi parla (`DlgSpeaker`); PNG e personaggio si girano l'uno verso l'altro.
+  - Il registro annota la conversazione: battute del PNG, risposte e tiri.
+- **Regia cinematografica** (voce 074, sostituisce il riquadro in basso a sinistra della voce 073):
+  - **Camera:** `CineStart` crea una `CameraActor` (`DlgCam`, FOV `DlgFov` 50) e vi passa con `SetViewTargetWithBlend` in 0,9 s, dalla vista dall'alto all'altezza degli occhi. `EndDialogue` torna al personaggio guidato in 0,8 s.
+  - **Inquadrature:** `CineShot`, a ogni frame da `DlgTick` (chiamata da `ExploreTick`), calcola le inquadrature dalle teste dei due interlocutori (`HeadPos`: socket "Head" del personaggio o "head" del corpo del PNG, +8 cm).
+    - Sono campo e controcampo da sopra la spalla: camera a 1,1 m dietro chi ascolta e 55 cm di lato, all'altezza media degli occhi, puntata 20 cm di lato rispetto alla testa di chi parla.
+    - La camera resta sempre dallo stesso lato dell'asse (`DlgSide`, regola dei 180°) e si avvicina lentamente, 4 cm/s per 8 s.
+  - **Turni di parola:**
+    - quando parla il PNG la camera è su di lui, con le risposte visibili (`DlgShot` 0);
+    - scelta una risposta, la camera passa sul personaggio, che "dice" la sua battuta come sottotitolo (`DlgSay`, `DlgShot` 1). La battuta dura `DlgHold` = 1,2 s + 0,045 s per carattere, fra 1,8 e 4 s, e le risposte sono nascoste;
+    - poi si torna al PNG con la risposta nuova.
+    - Un clic in qualsiasi punto o un tasto 1–6 salta la battuta.
+    - Se la risposta termina il dialogo, la battuta viene comunque mostrata e poi la camera torna (`DlgClosing`).
+  - **Inquadratura libera:** gli altri alleati che cadono entro 75 cm dalla linea camera-bersaglio sono nascosti per quell'inquadratura e ricompaiono alla fine. Durante il dialogo i compagni non si riposizionano (`UpdateFollowers` sospeso) e F1–F5 non cambiano personaggio (`SetLeader`).
+- **Riquadro:** con il dialogo aperto l'HUD disegna solo `DrawDialogue`, senza coni, targhette, barra del gruppo e registro.
+  - Bande nere sopra e sotto (8,5% dell'altezza) e il tiro dell'ultima prova nella banda superiore.
+  - Sottotitolo centrato con il nome in oro.
+  - Sotto, il riquadro centrato delle risposte numerate.
+  - L'intera schermata conta come interfaccia (`IsPointOverUI`).
+  - Le prove sono in oro, come in BG3: abilità, CD, bonus e probabilità, per esempio `[PERSUASIONE CD 12, d20 +5: 70%]`.
+  - Si sceglie con il clic sulla risposta (hitbox `Dlg<k>`) o con i tasti 1–6. In combattimento gli stessi tasti restano gli incantesimi.
+  - Se un nodo non ha risposte visibili compare "Termina la conversazione".
+- **Prove** (`DlgChoose`): d20 (o `ForcedD20`) + `SkillOf(chi parla, abilità)` contro la CD. Il 20 naturale riesce sempre e l'1 naturale fallisce sempre, come in BG3.
+  - Il tiro va nel banner e nel registro, con "RIUSCITO" o "FALLITO" sopra il personaggio.
+  - Ogni prova si tenta una sola volta, riuscita o no, e poi la risposta sparisce.
+- **Effetti** (`DlgEffect`): quando un effetto riesce, spariscono tutte le risposte con lo stesso effetto e argomento. Per esempio, ottenuta la chiave con l'Inganno sparisce anche la via dell'Intimidazione.
+- **Durante il dialogo:**
+  - i clic sul mondo e il menu del tasto destro sono bloccati (`ExploreClick`, `ObjectMenu`), e il riquadro occupa la sua area dell'HUD (`IsPointOverUI`);
+  - F1–F5 cambiano ancora il personaggio guidato, ma chi parla resta lo stesso;
+  - se inizia uno scontro, `StartCombat` chiude il dialogo (`EndDialogue`).
+- **Abilità sociali:** campi `PersuasionBonus`, `DeceptionBonus`, `IntimidationBonus` e `InsightBonus` della scheda, letti da `LoadSheets` in `SkillBonus` (indice unità × 4 + abilità).
+
+  | Scheda | Persuasione | Inganno | Intimidazione | Intuizione |
+  | --- | --- | --- | --- | --- |
+  | Ezio | +5 | +8 | +2 | +4 |
+  | Nephilim | −1 | −1 | +2 | +1 |
+  | Zestial | +6 | +3 | +6 | +0 |
+  | Dreyfus | +7 | +7 | +4 | +4 |
+  | Occhio Torvo | +4 | +7 | +7 | +1 |
+  | Guardia | +0 | +0 | +0 | +0 |
+  | Fanatico | +2 | +2 | +2 | +1 |
+
+  I modificatori sono quelli di Carisma e Saggezza ricavabili dai TS delle schede. Le competenze (+3), e la Maestria nell'Inganno di Ezio, sono una scelta plausibile per le classi, perché le schede non riportavano le abilità.
+- **Nella mappa:** "Mirella", contrabbandiera, nella zona di partenza a (9; 6 m).
+  - Chi sei?
+  - Persuasione CD 12: due pozioni.
+  - Intimidazione CD 14 o Inganno CD 13: chiave della "Cassa chiusa".
+  - Intuizione CD 10: un consiglio sulle guardie.
+  - Congedo.
+- **Limiti:**
+  - nessuna animazione del parlato né labiale: i personaggi restano nella posa di attesa, e Mirella è un manichino senza volto;
+  - nessuna verifica di collisione della camera con i muri: un dialogo contro una parete potrebbe inquadrarla da dentro;
+  - nessun PNG che possa diventare ostile o unirsi a uno scontro;
+  - nessun aiuto degli altri membri del gruppo alle prove;
+  - lo stato della conversazione non si salva fra le sessioni.
+
+**Riposo** (voce 070, in stile Baldur's Gate 3)
+
+- **Riposo breve (R):** due per ogni riposo lungo (`ShortRests`). Ogni alleato vivo recupera metà degli HP massimi, regola di BG3 al posto dei dadi vita che le schede non hanno, e gli usi di Recuperare energie, Azione impetuosa, Runa del fuoco e Runa della pietra. I warlock, riconosciuti da "Warlock" nella classe, recuperano anche gli slot del patto.
+- **Riposo lungo (P):** HP massimi, tutti gli slot e tutte le capacità, compresa Potenza del gigante. Rialza chi fosse a terra e riporta a 2 i riposi brevi. Non consuma provviste.
+- I massimi vengono da `LoadSheets`, in `SlotsMax`, `SecondWindMax`, `ActionSurgeMax`, `GiantsMightMax`, `FireRuneMax` e `StoneRuneMax`. Gli oggetti non si ricaricano.
+- Il riquadro a sinistra della party bar ricorda i comandi e i riposi brevi rimasti. Con la furtività attiva il titolo diventa "ESPLORAZIONE - FURTIVITA".
+
+**Configurazione**
+
+- Le unità non sono più scritte nel grafo. Il controller le crea in `BeginPlay` dagli array di configurazione:
+  - `SpawnClassPaths`, `SpawnLocs`, `SpawnYaws`, `SpawnNames`, `SpawnRows` (righe di `DT_CombatSheets`, lette da `LoadSheets`);
+  - `SpawnGroups`, `SpawnAllies`, `StartExploring`.
+  - L'indice 0 è il pawn del GameMode (Ezio).
+  - I valori di `BP_CombatController` riproducono l'arena di sempre.
+- `BP_ExploreController` è un figlio con `StartExploring` vero e la disposizione della mappa di esplorazione. `BP_ExploreGameMode` è un duplicato di `BP_CombatGameMode` che usa quel controller, e `Lvl_Exploration` lo imposta come override.
+- **Controller dei seguaci:** in esplorazione il controller del giocatore possiede solo il personaggio guidato. Agli altri alleati `SetLeader` assegna un `AIController` (`SpawnDefaultController`) e li muove con `SimpleMoveToLocation`, verso punti proiettati sul NavMesh.
+- **Navigazione:**
+  - gli alleati non modificano il NavMesh e usano l'evitamento RVO, perché si muovono insieme;
+  - i nemici vivi restano ostacoli;
+  - all'avvio dello scontro l'evitamento si spegne e i seguaci si fermano, mentre `StartTurn` ripristina gli ostacoli come prima.
+  - il `RecastNavMesh` di `Lvl_Exploration` è dinamico, ma ha "Force Rebuild on Load" spento (voce 075). La mappa usa il NavMesh salvato, così il Play avviato subito dopo l'apertura della mappa ha già i percorsi. Dopo modifiche alla geometria o agli oggetti della mappa, ricostruire il NavMesh (Build > Build Paths) e salvare.
+
+**Mappa `Lvl_Exploration`**
+
+Livello non partizionato di circa 90 × 32 m, con illuminazione uguale all'arena. Gli attori sono nelle cartelle Outliner `Exploration/*`.
+
+- **Muri:**
+  - i muri esterni e i due tramezzi sono alti 3 m, quindi bloccano la vista;
+  - i muretti di 1 m non la bloccano, perché il raggio di vista parte a circa 1,6 m.
+- **Partenza** (x da −10 a 15 m): il gruppo è in formazione attorno a (−5; 0 m).
+- **Tramezzo a x 15 m**, con un varco centrale di 5 m.
+- **Zona A** (x da 15 a 45 m): Guardia 1 e Guardia 2 (gruppo 1) a x 33 m, rivolte verso il varco. Davanti a loro un muro centrale di 1,8 m, colonne, casse, blocchi e un muretto.
+- **Tramezzo a x 45 m**, con un varco a nord (y da 8 a 13 m).
+- **Zona B** (x da 45 a 80 m): Guardia 3 e Guardia 4 a x 65 m e il Fanatico a (72; 4 m), cioè il gruppo 2, con altre coperture e un altare.
+
+Con 18 m di vista, il gruppo 2 non vede dentro la zona A.
+
 ## Asset e responsabilità
 
 Tutti gli asset specifici sono sotto `/Game/CombatPrototype/`.
@@ -472,6 +688,7 @@ Tutti gli asset specifici sono sotto `/Game/CombatPrototype/`.
 | --- | --- |
 | `Lvl_CombatPrototype` | Arena, illuminazione, navigazione dinamica e override del GameMode. |
 | `BP_CombatGameMode` | Selezione di controller, personaggio e HUD del prototipo. |
+| `Lvl_Exploration`, `BP_ExploreGameMode`, `BP_ExploreController` | Mappa di esplorazione, il suo GameMode e il controller figlio con disposizione e gruppi propri (voce 068). |
 | `BP_CombatController` | Inizializzazione, caricamento delle schede, iniziativa e turni, reazioni e attacchi di opportunità, budget, navigazione, pianificazione degli attacchi, tiri, IA, danno e conclusione dello scontro. |
 | `BP_CombatUnit` | Manichino e camera del template, impostazioni di collisione/navigazione, animazioni e stato del feedback; configurazione per unità `MoveSpeed`, `AttackAnim`, `AttackPlayRate`, `HitAnim`, `HitPlayRate`, `DeathAnim`. |
 | `BP_CombatUnit_Ezio` | Configurazione di Ezio: mesh, Animation Blueprint, 290 cm/s, attacco. |
